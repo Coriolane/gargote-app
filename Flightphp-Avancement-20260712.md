@@ -223,17 +223,17 @@ Une ligne par séance de travail.
 
 | Membre | Principales contributions |
 |---|---|
-| Membre 1 | … |
-| Membre 2 | … |
+| Membre 1 | Projet réalisé seul : organisation du dépôt Git, installation de l'environnement, base de données SQLite (schéma, jeu de données, script d'initialisation), routes et vues Flight (liste paginée, détail, page 404, formulaires des clients), authentification et rôles (inscription, connexion, déconnexion, protection des routes), schéma du modèle, maquettes, README, note de recherche, suivi d'avancement |
+| Membre 2 | N/A (travail en solo) |
 
 ---
 
 ## Bilan du binôme
 
-**Points réussis :** …
+**Points réussis :** Projet mené seul jusqu'au niveau 1 : dépôt GitHub public avec un historique de commits lisible, environnement PHP/Composer/SQLite fonctionnel, base créée par script (`php database/init.php`) avec des comptes de démonstration, liste paginée des clients, détail et page 404, inscription, connexion avec mot de passe haché, déconnexion, et droits vérifiés côté serveur dans chaque route (test : l'adresse `/clients/1/supprimer` tapée à la main en tant qu'`utilisateur` renvoie une page 403).
 
-**Difficultés principales du projet :** …
+**Difficultés principales du projet :** Découvrir Git et GitHub (identité Git non configurée au premier commit, différence entre commit et push) ; activer l'extension `pdo_sqlite` dans `php.ini` ; erreur `PDO::exec(): Argument #1 cannot be empty` causée par un `seed.sql` vide ; adapter un jeu de données PostgreSQL à la syntaxe SQLite ; comprendre où placer la vérification des droits pour qu'elle protège vraiment l'application.
 
-**Notions apprises sur les fondamentaux du web (routes, données envoyées, accès à la base) :** …
+**Notions apprises sur les fondamentaux du web (routes, données envoyées, accès à la base) :** Une route associe une méthode HTTP et une adresse à une fonction (`GET` pour lire, `POST` pour envoyer un formulaire). Les données d'un formulaire arrivent côté serveur et doivent être validées là, car la validation HTML se contourne. On accède à la base avec PDO et des requêtes préparées pour éviter l'injection SQL, et on échappe les sorties avec `htmlspecialchars`. Après un `POST` réussi, on redirige (Post/Redirect/Get) pour éviter le double envoi. Une session PHP garde l'utilisateur connecté, et masquer un bouton ne protège pas : il faut contrôler les droits dans chaque route.
 
-**Points à reprendre avec l'enseignant :** …
+**Points à reprendre avec l'enseignant :** 
