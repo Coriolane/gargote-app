@@ -75,22 +75,33 @@ La fonction produit la réponse qui est renvoyée au navigateur.
 
 ## Étape 4 : Cahier des charges et note de recherche
 
-- [ ] Cahier des charges lu par les deux membres
-- [ ] Rôles et droits de chaque rôle définis (tableau ci-dessous)
+- [X] Cahier des charges lu par les deux membres
+- [X] Rôles et droits de chaque rôle définis (tableau ci-dessous)
 - [ ] Réponses aux pistes de recherche commencées
 
 **Droits par rôle :**
 
 | Action | Visiteur | Utilisateur | Gestionnaire | Administrateur |
 |---|---|---|---|---|
-| … | … | … | … | … |
+| S'inscrire / se connecter | Oui | Non | Non | Non |
+| Voir son profil, changer son mot de passe | Non | Oui | Oui | Oui |
+| Voir la liste des clients | Non | Oui | Oui | Oui |
+| Créer / modifier un client | Non | Oui | Oui | Non |
+| Supprimer un client | Non | Non | Oui | Non |
+| Voir les produits (plats) | Non | Oui | Oui | Non |
+| Créer / modifier / supprimer un produit | Non | Non | Oui | Non |
+| Créer une commande | Non | Oui | Oui | Non |
+| Modifier / annuler une commande | Non | Non | Oui | Non |
+| Voir le tableau de bord | Non | Non | Oui | Oui |
+| Gérer les comptes et les rôles | Non | Non | Non | Oui |
+
+**Pistes de recherche traitées :**
 
 **Pistes de recherche traitées :**
 
 | Piste | Réponse en 3 à 5 lignes | Source consultée |
 |---|---|---|
-| … | … | … |
-
+| Comment stocker un mot de passe en sécurité ? | On ne stocke jamais le mot de passe en clair : si la base fuit, tous les comptes sont exposés. On stocke un hash, qui ne peut pas être inversé. En PHP, `password_hash()` le crée (avec un sel aléatoire ajouté automatiquement) et `password_verify()` compare le mot de passe saisi au hash enregistré. | https://www.php.net/manual/fr/function.password-hash.php ; https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html |
 ---
 
 ## Étape 5 : Modèle de données et base SQLite
