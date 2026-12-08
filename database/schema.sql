@@ -1,5 +1,4 @@
 -- Schéma de la base de données de la gargote
--- Tables : users, customers (les autres seront ajoutées ensuite)
 
 -- Comptes de l'application (le rôle "visiteur" n'est pas stocké : il n'est pas connecté)
 CREATE TABLE users (
@@ -19,4 +18,44 @@ CREATE TABLE customers (
     phone      TEXT,
     email      TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Catégories de produits (ex. plats, boissons)
+CREATE TABLE categories (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+
+-- Produits vendus (plats, boissons...), prix en ariary
+CREATE TABLE products (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    price       INTEGER NOT NULL CHECK (price >= 0),
+    category_id INTEGER NOT NULL,
+    FOREIGN KEY (category_id) REFERENCES categories(id)
+);
+
+-- Commandes passées par les clients, saisies par un employé
+CREATE TABLE orders (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    user_id     INTEGER NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'en_cours'
+                CHECK (status IN ('en_cours', 'servie', 'annulee')),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (customer_id) REFERENCES customers(id),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+-- Lignes d'une commande : un produit, une quantité.
+-- unit_price copie le prix du produit au moment de la commande,
+-- pour que les anciennes commandes restent justes si le prix change.
+CREATE TABLE order_lines (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id   INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    quantity   INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price INTEGER NOT NULL CHECK (unit_price >= 0),
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES products(id)
 );

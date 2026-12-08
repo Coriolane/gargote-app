@@ -18,6 +18,19 @@ $pdo->exec('PRAGMA foreign_keys = ON');
 // Création des tables
 $pdo->exec(file_get_contents(__DIR__ . '/schema.sql'));
 
+// Comptes de démonstration (mots de passe hachés par PHP)
+$stmt = $pdo->prepare(
+    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)'
+);
+$comptes = [
+    ['Admin',   'admin@gargote.mg',   'admin123',   'administrateur'],
+    ['Gérant',  'gerant@gargote.mg',  'gerant123',  'gestionnaire'],
+    ['Serveur', 'serveur@gargote.mg', 'serveur123', 'utilisateur'],
+];
+foreach ($comptes as [$nom, $email, $mdp, $role]) {
+    $stmt->execute([$nom, $email, password_hash($mdp, PASSWORD_DEFAULT), $role]);
+}
+
 // Données de démonstration (si le fichier existe et n'est pas vide)
 $seed = __DIR__ . '/seed.sql';
 if (file_exists($seed)) {

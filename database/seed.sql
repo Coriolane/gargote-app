@@ -1,0 +1,32 @@
+-- Données de démonstration (adaptées du jeu fourni en cours)
+
+INSERT INTO customers (name, phone, email) VALUES
+    ('Rakoto Jean', '034 00 000 01', 'jean@example.com'),
+    ('Rasoa Marie', '034 00 000 02', NULL),
+    ('Andry Paul', NULL, 'paul@example.com');
+
+INSERT INTO categories (name) VALUES
+    ('Plat'), ('Soupe'), ('Boisson');
+
+INSERT INTO products (name, price, category_id) VALUES
+    ('Vary amin''anana',        2000, 1),
+    ('Ravitoto sy henakisoa',   8000, 1),
+    ('Akoho sy voanio',         9000, 1),
+    ('Romazava',                7000, 1),
+    ('Henakisoa sy tsaramaso',  8000, 1),
+    ('Soupe chinoise',          6000, 2),
+    ('Mi sao',                  6500, 2),
+    ('Ranon''ampango',           500, 3),
+    ('Jus de fruit',            2500, 3),
+    ('Café',                    1000, 3);
+
+-- Commandes saisies par l'utilisateur n°3 (créé dans init.php)
+INSERT INTO orders (customer_id, user_id, status, created_at) VALUES
+    (1, 3, 'servie',   datetime('now', '-2 hours')),
+    (2, 3, 'en_cours', datetime('now', '-1 hour'));
+
+INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
+    (1, 2, 2, 8000),
+    (1, 8, 2,  500),
+    (2, 6, 1, 6000),
+    (2, 10, 1, 1000);
