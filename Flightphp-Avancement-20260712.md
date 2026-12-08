@@ -12,8 +12,8 @@
 | Membre 2 (nom, prénom) | … |
 | ETU 2 (numéro étudiant du membre 2) | … |
 | Contexte choisi (gargote, papeterie, autre) | gargote |
-| Nom du projet | … |
-| Adresse du dépôt Git | … |
+| Nom du projet | gargote-app |
+| Adresse du dépôt Git | https://github.com/Coriolane/gargote-app |
 
 **Légende des statuts :** `À faire` · `En cours` · `Terminé` · `Bloqué`
 
@@ -61,14 +61,15 @@
 
 ## Étape 3 : Premier « Hello » avec Flight
 
-- [ ] FlightPHP installé
-- [ ] Une première route répond dans le navigateur
-- [ ] Choix de départ : minimal / squelette (barrer la mention inutile)
+- [X] FlightPHP installé
+- [X] Une première route répond dans le navigateur
+- [X] Choix de départ : minimal / ~~squelette~~ 
 - [ ] Le rôle de chaque dossier ou fichier principal est compris
 
 **Explication, en 3 lignes, du chemin parcouru par une requête (navigateur, route, réponse) :**
-
-…
+Le navigateur envoie une requête vers une adresse au serveur PHP.
+Flight compare l'adresse avec les routes définies dans index.php et exécute la fonction correspondante.
+La fonction produit la réponse qui est renvoyée au navigateur.
 
 ---
 
