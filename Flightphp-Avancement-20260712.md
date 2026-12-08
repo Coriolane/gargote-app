@@ -197,7 +197,7 @@ Connecté en `utilisateur` (serveur), j'ai tapé à la main l'adresse `/clients/
 - [X] Base SQLite créée par script
 - [X] Liste des clients affichée depuis la base
 
-**Adresse du dernier commit : …**
+**Adresse du dernier commit :** https://github.com/Coriolane/gargote-app/commit/931e2369b48cefd973b091f659d38d679ee77a65
 
 ---
 
