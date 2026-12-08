@@ -111,7 +111,7 @@ La fonction produit la réponse qui est renvoyée au navigateur.
 - [X] Fichier `schema.sql` écrit
 - [X] Fichier `seed.sql` avec des données de démonstration
 - [X] Base SQLite créée à partir des scripts
-- [ ] Connexion PDO fonctionnelle
+- [X] Connexion PDO fonctionnelle
 
 **Entités retenues et choix importants (clés, contraintes, suppression logique ou non) :**
 
@@ -135,17 +135,28 @@ Six entités : `users`, `customers`, `categories`, `products`, `orders`, `order_
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Liste | [ ] | … | … |
-| Pagination | [ ] | … | … |
-| Détail | [ ] | … | … |
-| Page 404 pour un identifiant inexistant | [ ] | … | … |
-| Formulaire de création avec validation côté serveur | [ ] | … | … |
-| Modification | [ ] | … | … |
-| Suppression avec confirmation | [ ] | … | … |
+| Liste | [X] | 2026-12-08 | ETU003392 |
+| Pagination | [X] | 2026-12-08 | ETU003392 |
+| Détail | [ X] | 2026-12-08 | ETU003392 |
+| Page 404 pour un identifiant inexistant | [X] | 2026-12-08 | ETU003392 |
+| Formulaire de création avec validation côté serveur | [X] | 2026-12-08 | ETU003392 |
+| Modification | [x] | 2026-12-08 | ETU003392 |
+| Suppression avec confirmation | [X] | 2026-12-08 | ETU003392 |
 
 **Choix techniques justifiés (organisation du code, gestion des erreurs, validation) :**
+Une vue par écran dans `views/`, avec une page commune (`layout.php`). Toutes les requêtes utilisent des requêtes préparées. La pagination est faite coté serveur avec `LIMIT` et `OFFSET`, et le numéro de page est borné. Les sorties sont échappées avec `htmlspecialchars` (fonction `e()`) pour éviter l'injection de HTML. L'identifiant dans l'adresse est limité aux nombres par la route, et un identifiant absent en base renvoie un 404. Les commandes d'un client sont chargés en une seule requête avec jointure, pour éviter le probleme N+1.
+**Choix techniques justifiés (organisation du code, gestion des erreurs, validation) :**
 
-…
+- **Organisation :** une vue par écran dans `views/`, avec une page commune (`layout.php`). Les routes sont dans `index.php`, et les fonctions utilitaires (`e()`, `afficher()`, `validerClient()`) évitent de répéter du code.
+- **Requêtes préparées :** toutes les requêtes SQL utilisent des paramètres liés, pour empêcher l'injection SQL.
+- **Échappement :** les sorties passent par `htmlspecialchars` (fonction `e()`) pour empêcher l'injection de HTML/JavaScript.
+- **Pagination :** côté serveur, avec `LIMIT` et `OFFSET`. Le numéro de page est borné entre 1 et le nombre de pages.
+- **Gestion des erreurs :** l'identifiant dans l'adresse est limité aux nombres par la route (`@id:[0-9]+`), et un identifiant absent en base renvoie une page 404. La suppression d'un client ayant des commandes est refusée par la clé étrangère, et l'application affiche un message clair sans détail technique.
+- **Validation :** côté serveur dans `validerClient()` (nom obligatoire et limité à 100 caractères, téléphone et e-mail vérifiés s'ils sont remplis). Le formulaire est réaffiché avec les erreurs et les valeurs saisies. La validation HTML (`required`) n'est qu'un confort, elle ne remplace pas le serveur.
+- **Double envoi :** après chaque écriture réussie, redirection (Post/Redirect/Get), donc un rafraîchissement ne renvoie pas le formulaire.
+- **Suppression :** en deux temps (page de confirmation, puis requête POST), car une suppression ne doit jamais se faire par un simple lien.
+- **Messages de succès :** stockés en session le temps d'une redirection (message « flash »).
+- **Point ouvert :** les pages ne sont pas encore protégées par rôle (étape 7), et il n'y a pas encore de protection CSRF sur les formulaires.
 
 ---
 

@@ -13,6 +13,10 @@
         th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
         .pagination a, .pagination span { margin-right: 8px; }
         .vide { padding: 24px; background: #fff; text-align: center; color: #666; }
+    .erreur { color: #b00020; font-size: 0.9em; }
+.succes { background: #e6f4ea; color: #1e6b34; padding: 10px; margin-bottom: 16px; }
+.danger { background: #b00020; color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
+input[type=text] { padding: 6px; width: 300px; max-width: 100%; }
     </style>
 </head>
 <body>
@@ -20,6 +24,9 @@
         <a href="/clients">Clients</a>
     </nav>
     <main>
+        <?php if (!empty($flash)): ?>
+    <p class="succes"><?= e($flash) ?></p>
+<?php endif; ?>
         <?= $contenu ?>
     </main>
 </body>

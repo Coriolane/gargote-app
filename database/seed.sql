@@ -1,4 +1,4 @@
--- Données de démonstration (adaptées du jeu fourni en cours)
+-- Données de démonstration
 
 INSERT INTO customers (name, phone, email) VALUES
     ('Rakoto Jean', '034 00 000 01', 'jean@example.com'),
