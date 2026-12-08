@@ -207,7 +207,15 @@ Une ligne par séance de travail.
 
 | Date | Durée | Réalisé | Reste à faire | Blocages |
 |---|---|---|---|---|
-| … | … | … | … | … |
+| 2026-12-07 (étape 1) | ≈ 15 mins | Dépôt GitHub public créé et cloné, `.gitignore`, règles de travail | Environnement, Flight | Identité Git non configurée au premier commit |
+| 2026-12-08 (étape 2) | ≈ 2h | PHP 8.2.35, Composer 2.10.3, extension `pdo_sqlite` activée | Premier « Hello » Flight | `pdo_sqlite` désactivé dans `php.ini` |
+| 2026-12-08 (étape 3) | ≈2h | FlightPHP installé, première route, `index.php` | Cahier des charges, droits, recherche | Aucun |
+| 2026-12-08 (étape 4) | ≈ 1 h | Tableau des droits par rôle, première piste de recherche | Autres pistes de recherche (au fil du projet) | Aucun |
+| 2026-12-08 (étape 5) | ≈ 4 h | Schéma SQL (6 tables), `init.php`, `seed.sql`, base créée par script, connexion PDO, schéma Mermaid | Aucun | `seed.sql` vide qui faisait échouer `init.php` |
+| 2026-12-08 (étape 6) | ≈ 1 h | Liste paginée, détail, page 404, code de création, modification et suppression | Tester création, modification et suppression | Aucun |
+| 2026-12-08 (étape 7) | ≈ 1 h | Inscription, connexion, déconnexion, protection par rôle, test 403 | Tests de l'étape 6, profil et mot de passe | Aucun |
+| 2026-12-08 (étape 8) | ≈ 2 h 30 | Maquettes, bouton « Envoi en cours », messages de succès et d'erreur, pistes de recherche ajoutées | Vérifier l'état « liste vide » | Aucun |
+| 2026-12-08 (étape 9) | ≈ 25 min | README, comptes de démonstration, adresse du dernier commit | Tests de l'étape 6, niveau 2 (produits, commandes, filtres, tableau de bord), note de recherche | Aucun |
 
 ---
 
