@@ -107,7 +107,7 @@ La fonction produit la réponse qui est renvoyée au navigateur.
 ## Étape 5 : Modèle de données et base SQLite
 
 - [X] Attributs, types, clés et contraintes définis pour chaque entité
-- [ ] Schéma du modèle dessiné (image ou fichier ajouté au dépôt)
+- [X] Schéma du modèle dessiné (image ou fichier ajouté au dépôt)
 - [X] Fichier `schema.sql` écrit
 - [X] Fichier `seed.sql` avec des données de démonstration
 - [X] Base SQLite créée à partir des scripts

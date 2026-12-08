@@ -2,6 +2,10 @@
 require 'vendor/autoload.php';
 session_start();
 
+// Rôles autorisés pour chaque type d'action (voir le tableau des droits)
+const LECTURE     = ['utilisateur', 'gestionnaire', 'administrateur'];
+const ECRITURE    = ['utilisateur', 'gestionnaire'];
+const SUPPRESSION = ['gestionnaire'];
 // Dossier des vues
 Flight::set('flight.views.path', __DIR__ . '/views');
 
@@ -23,9 +27,10 @@ function afficher(string $vue, array $donnees, string $titre): void
 {
     $flash = $_SESSION['flash'] ?? null;
     unset($_SESSION['flash']);
+    $utilisateur = $_SESSION['user'] ?? null;
 
-    Flight::render($vue, $donnees, 'contenu');
-    Flight::render('layout', ['titre' => $titre, 'flash' => $flash]);
+    Flight::render($vue, $donnees + ['utilisateur' => $utilisateur], 'contenu');
+    Flight::render('layout', ['titre' => $titre, 'flash' => $flash, 'utilisateur' => $utilisateur]);
 }
 
 // Valide les champs d'un client. Retourne [données nettoyées, erreurs].
@@ -60,6 +65,25 @@ function messageFlash(string $texte): void
     $_SESSION['flash'] = $texte;
 }
 
+// Vérifie la connexion et le rôle. Retourne false si l'accès est refusé
+// (la réponse est déjà envoyée : la route doit alors s'arrêter).
+function exiger(array $rolesAutorises): bool
+{
+    $user = $_SESSION['user'] ?? null;
+
+    if (!$user) {
+        messageFlash('Veuillez vous connecter.');
+        Flight::redirect('/connexion');
+        return false;
+    }
+    if (!in_array($user['role'], $rolesAutorises, true)) {
+        Flight::response()->status(403);
+        afficher('erreurs/403', [], 'Accès interdit');
+        return false;
+    }
+    return true;
+}
+
 // Récupère un client ou déclenche le 404
 function trouverClient(string $id): ?array
 {
@@ -81,6 +105,7 @@ Flight::route('GET /', function () {
 
 // Liste des clients avec pagination côté serveur
 Flight::route('GET /clients', function () {
+    if (!exiger(LECTURE)) return;
     $db = Flight::db();
     $parPage = 5;
 
@@ -106,6 +131,7 @@ Flight::route('GET /clients', function () {
 
 // Détail d'un client (l'identifiant doit être un nombre, sinon 404)
 Flight::route('GET /clients/@id:[0-9]+', function ($id) {
+    if (!exiger(LECTURE)) return;
     $db = Flight::db();
 
     $stmt = $db->prepare('SELECT * FROM customers WHERE id = ?');
@@ -137,6 +163,7 @@ Flight::route('GET /clients/@id:[0-9]+', function ($id) {
 
 // --- Création ---
 Flight::route('GET /clients/nouveau', function () {
+    if (!exiger(ECRITURE)) return;
     afficher('clients/formulaire', [
         'client'  => ['name' => '', 'phone' => '', 'email' => ''],
         'erreurs' => [],
@@ -146,6 +173,7 @@ Flight::route('GET /clients/nouveau', function () {
 });
 
 Flight::route('POST /clients', function () {
+     if (!exiger(ECRITURE)) return;
     [$donnees, $erreurs] = validerClient(Flight::request()->data->getData());
 
     if ($erreurs) {
@@ -167,7 +195,8 @@ Flight::route('POST /clients', function () {
 
 // --- Modification ---
 Flight::route('GET /clients/@id:[0-9]+/modifier', function ($id) {
-    $client = trouverClient($id);
+if (!exiger(ECRITURE)) return;
+$client = trouverClient($id);
     if (!$client) { Flight::notFound(); return; }
 
     afficher('clients/formulaire', [
@@ -179,7 +208,8 @@ Flight::route('GET /clients/@id:[0-9]+/modifier', function ($id) {
 });
 
 Flight::route('POST /clients/@id:[0-9]+/modifier', function ($id) {
-    if (!trouverClient($id)) { Flight::notFound(); return; }
+if (!exiger(ECRITURE)) return;   
+if (!trouverClient($id)) { Flight::notFound(); return; }
 
     [$donnees, $erreurs] = validerClient(Flight::request()->data->getData());
 
@@ -202,14 +232,16 @@ Flight::route('POST /clients/@id:[0-9]+/modifier', function ($id) {
 
 // --- Suppression avec confirmation ---
 Flight::route('GET /clients/@id:[0-9]+/supprimer', function ($id) {
-    $client = trouverClient($id);
+if (!exiger(SUPPRESSION)) return;
+$client = trouverClient($id);
     if (!$client) { Flight::notFound(); return; }
 
     afficher('clients/supprimer', ['client' => $client], 'Supprimer le client');
 });
 
 Flight::route('POST /clients/@id:[0-9]+/supprimer', function ($id) {
-    if (!trouverClient($id)) { Flight::notFound(); return; }
+ if (!exiger(SUPPRESSION)) return;
+if (!trouverClient($id)) { Flight::notFound(); return; }
 
     try {
         $stmt = Flight::db()->prepare('DELETE FROM customers WHERE id = ?');
@@ -223,6 +255,84 @@ Flight::route('POST /clients/@id:[0-9]+/supprimer', function ($id) {
 
     messageFlash('Client supprimé.');
     Flight::redirect('/clients');
+});
+
+// --- Inscription ---
+Flight::route('GET /inscription', function () {
+    afficher('auth/inscription', ['valeurs' => ['name' => '', 'email' => ''], 'erreurs' => []], 'Inscription');
+});
+
+Flight::route('POST /inscription', function () {
+    $post = Flight::request()->data->getData();
+    $nom = trim($post['name'] ?? '');
+    $mail = trim($post['email'] ?? '');
+    $mdp = $post['password'] ?? '';
+    $confirm = $post['password_confirm'] ?? '';
+    $erreurs = [];
+
+    if ($nom === '' || mb_strlen($nom) > 100) {
+        $erreurs['name'] = 'Le nom est obligatoire (100 caractères maximum).';
+    }
+    if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) {
+        $erreurs['email'] = 'Adresse e-mail invalide.';
+    } else {
+        $stmt = Flight::db()->prepare('SELECT 1 FROM users WHERE email = ?');
+        $stmt->execute([$mail]);
+        if ($stmt->fetch()) {
+            $erreurs['email'] = 'Cette adresse e-mail est déjà utilisée.';
+        }
+    }
+    if (strlen($mdp) < 8) {
+        $erreurs['password'] = 'Le mot de passe doit contenir au moins 8 caractères.';
+    } elseif ($mdp !== $confirm) {
+        $erreurs['password_confirm'] = 'Les deux mots de passe ne sont pas identiques.';
+    }
+
+    if ($erreurs) {
+        afficher('auth/inscription', ['valeurs' => ['name' => $nom, 'email' => $mail], 'erreurs' => $erreurs], 'Inscription');
+        return;
+    }
+
+    // Le rôle n'est jamais choisi par la personne : tout nouveau compte est "utilisateur"
+    $stmt = Flight::db()->prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
+    $stmt->execute([$nom, $mail, password_hash($mdp, PASSWORD_DEFAULT), 'utilisateur']);
+
+    messageFlash('Compte créé. Vous pouvez vous connecter.');
+    Flight::redirect('/connexion');
+});
+
+// --- Connexion ---
+Flight::route('GET /connexion', function () {
+    afficher('auth/connexion', ['email' => '', 'erreur' => null], 'Connexion');
+});
+
+Flight::route('POST /connexion', function () {
+    $post = Flight::request()->data->getData();
+    $mail = trim($post['email'] ?? '');
+    $mdp = $post['password'] ?? '';
+
+    $stmt = Flight::db()->prepare('SELECT * FROM users WHERE email = ?');
+    $stmt->execute([$mail]);
+    $user = $stmt->fetch();
+
+    if (!$user || !password_verify($mdp, $user['password_hash'])) {
+        // Même message dans les deux cas : on ne révèle pas si l'e-mail existe
+        afficher('auth/connexion', ['email' => $mail, 'erreur' => 'E-mail ou mot de passe incorrect.'], 'Connexion');
+        return;
+    }
+
+    session_regenerate_id(true); // nouvel identifiant de session après connexion
+    $_SESSION['user'] = ['id' => (int) $user['id'], 'name' => $user['name'], 'role' => $user['role']];
+
+    Flight::redirect('/clients');
+});
+
+// --- Déconnexion (en POST : une déconnexion ne se fait pas par simple lien) ---
+Flight::route('POST /deconnexion', function () {
+    $_SESSION = [];
+    session_regenerate_id(true);
+    messageFlash('Vous êtes déconnecté.');
+    Flight::redirect('/connexion');
 });
 
 Flight::start();

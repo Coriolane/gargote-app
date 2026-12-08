@@ -4,10 +4,16 @@
 <p>Téléphone : <?= e($client['phone'] ?: 'non renseigné') ?></p>
 <p>E-mail : <?= e($client['email'] ?: 'non renseigné') ?></p>
 <p>Client depuis le <?= e($client['created_at']) ?></p>
+
 <p>
-    <a href="/clients/<?= (int) $client['id'] ?>/modifier">Modifier</a> |
-    <a href="/clients/<?= (int) $client['id'] ?>/supprimer">Supprimer</a>
+    <?php if (in_array($utilisateur['role'], ['utilisateur', 'gestionnaire'], true)): ?>
+        <a href="/clients/<?= (int) $client['id'] ?>/modifier">Modifier</a>
+    <?php endif; ?>
+    <?php if ($utilisateur['role'] === 'gestionnaire'): ?>
+        | <a href="/clients/<?= (int) $client['id'] ?>/supprimer">Supprimer</a>
+    <?php endif; ?>
 </p>
+
 <h2>Commandes</h2>
 
 <?php if (!$commandes): ?>

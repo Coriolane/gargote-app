@@ -1,0 +1,18 @@
+<h1>Connexion</h1>
+
+<?php if ($erreur): ?>
+    <p class="erreur"><?= e($erreur) ?></p>
+<?php endif; ?>
+
+<form method="post" action="/connexion">
+    <p>
+        <label for="email">E-mail</label><br>
+        <input type="text" id="email" name="email" value="<?= e($email) ?>" required>
+    </p>
+    <p>
+        <label for="password">Mot de passe</label><br>
+        <input type="password" id="password" name="password" required>
+    </p>
+    <button type="submit">Se connecter</button>
+    <a href="/inscription">Créer un compte</a>
+</form>

@@ -17,12 +17,24 @@
 .succes { background: #e6f4ea; color: #1e6b34; padding: 10px; margin-bottom: 16px; }
 .danger { background: #b00020; color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
 input[type=text] { padding: 6px; width: 300px; max-width: 100%; }
-    </style>
+ input[type=password] { padding: 6px; width: 300px; max-width: 100%; } 
+  </style>
 </head>
 <body>
     <nav>
+    <?php if ($utilisateur): ?>
         <a href="/clients">Clients</a>
-    </nav>
+        <span style="color:#fff; margin-right:16px;">
+            <?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)
+        </span>
+        <form method="post" action="/deconnexion" style="display:inline;">
+            <button type="submit">Déconnexion</button>
+        </form>
+    <?php else: ?>
+        <a href="/connexion">Connexion</a>
+        <a href="/inscription">Inscription</a>
+    <?php endif; ?>
+</nav>
     <main>
         <?php if (!empty($flash)): ?>
     <p class="succes"><?= e($flash) ?></p>

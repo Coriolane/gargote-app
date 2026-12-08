@@ -1,5 +1,7 @@
 <h1>Clients</h1>
-<p><a href="/clients/nouveau">+ Nouveau client</a></p>
+<?php if (in_array($utilisateur['role'], ['utilisateur', 'gestionnaire'], true)): ?>
+    <p><a href="/clients/nouveau">+ Nouveau client</a></p>
+<?php endif; ?>
 <?php if ($total === 0): ?>
     <p class="vide">Aucun client pour l'instant.</p>
 <?php else: ?>
