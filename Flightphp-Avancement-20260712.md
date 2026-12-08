@@ -106,18 +106,28 @@ La fonction produit la réponse qui est renvoyée au navigateur.
 
 ## Étape 5 : Modèle de données et base SQLite
 
-- [ ] Attributs, types, clés et contraintes définis pour chaque entité
+- [X] Attributs, types, clés et contraintes définis pour chaque entité
 - [ ] Schéma du modèle dessiné (image ou fichier ajouté au dépôt)
-- [ ] Fichier `schema.sql` écrit
-- [ ] Fichier `seed.sql` avec des données de démonstration
-- [ ] Base SQLite créée à partir des scripts
+- [X] Fichier `schema.sql` écrit
+- [X] Fichier `seed.sql` avec des données de démonstration
+- [X] Base SQLite créée à partir des scripts
 - [ ] Connexion PDO fonctionnelle
 
 **Entités retenues et choix importants (clés, contraintes, suppression logique ou non) :**
 
-…
+Six entités : `users`, `customers`, `categories`, `products`, `orders`, `order_lines`. 
 
-**Difficultés rencontrées :** …
+- **Clés primaires :** `id INTEGER PRIMARY KEY AUTOINCREMENT` pour chaque table.
+- **Clés étrangères :** `products.category_id`, `orders.customer_id`, `orders.user_id`, `order_lines.order_id` et `order_lines.product_id`. Elles sont activées avec `PRAGMA foreign_keys = ON`, car SQLite ne les applique pas par défaut.
+- **Contraintes :** `email` unique et `NOT NULL` pour les utilisateurs ; `role` limité à trois valeurs par un `CHECK` (le visiteur n'est pas stocké, car il n'est pas connecté) ; prix et quantités vérifiés par `CHECK` (prix >= 0, quantité > 0) ; statut de commande limité à `en_cours`, `servie`, `annulee`.
+- **Mot de passe :** stocké uniquement sous forme de hash (`password_hash`), jamais en clair.
+- **Prix en entiers :** l'ariary n'a pas de centimes, donc `INTEGER` évite les erreurs d'arrondi des nombres décimaux.
+- **Prix unitaire copié :** `order_lines.unit_price` copie le prix du produit au moment de la commande, pour que les anciennes commandes restent justes si le prix change (principe vu dans le jeu de données fourni en cours).
+- **Suppression :** pas de suppression logique pour l'instant. Un client ayant des commandes ne peut pas être supprimé (clé étrangère sans cascade), ce qui protège l'historique. Seule la suppression d'une commande supprime ses lignes (`ON DELETE CASCADE`). Point ouvert : une corbeille (suppression logique) pourrait être ajoutée au niveau 3.
+- **Base reconstruite par script :** `php database/init.php` supprime et recrée `gargote.sqlite` à partir de `schema.sql` et `seed.sql`, et crée trois comptes de démonstration (mots de passe hachés par PHP). Le fichier `.sqlite` n'est pas versionné (`.gitignore`).
+- **Jeu de données :** inspiré du fichier fourni en cours (PostgreSQL), adapté à SQLite et complété avec des clients et des utilisateurs.
+
+**Difficultés rencontrées :**Erreur `PDO::exec(): Argument #1 cannot be empty` : `seed.sql` était vide, donc `init.php` essayait d'exécuter une requête vide. Corrigé en ignorant le fichier seed s'il est vide. Le jeu de données fourni était en PostgreSQL (`SERIAL`, `now()`), il a fallu l'adapter à la syntaxe SQLite.
 
 ---
 
