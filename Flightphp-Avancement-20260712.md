@@ -7,7 +7,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Membre 1 (nom, prénom) | ZAFISON Coriolane |
+| Membre 1 (nom, prénom) | Coriolane |
 | ETU 1 (numéro étudiant du membre 1) | ETU003392 |
 | Membre 2 (nom, prénom) | … |
 | ETU 2 (numéro étudiant du membre 2) | … |
@@ -97,11 +97,15 @@ La fonction produit la réponse qui est renvoyée au navigateur.
 
 **Pistes de recherche traitées :**
 
-**Pistes de recherche traitées :**
-
 | Piste | Réponse en 3 à 5 lignes | Source consultée |
 |---|---|---|
 | Comment stocker un mot de passe en sécurité ? | On ne stocke jamais le mot de passe en clair : si la base fuit, tous les comptes sont exposés. On stocke un hash, qui ne peut pas être inversé. En PHP, `password_hash()` le crée (avec un sel aléatoire ajouté automatiquement) et `password_verify()` compare le mot de passe saisi au hash enregistré. | https://www.php.net/manual/fr/function.password-hash.php ; https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html |
+| Session ou jeton : quelle différence ? | Avec une session, les données de l'utilisateur restent sur le serveur et le navigateur ne garde qu'un identifiant aléatoire dans un cookie. Avec un jeton (par exemple JWT), l'information d'identité est contenue dans le jeton que le client renvoie à chaque requête. J'ai choisi la session PHP (`$_SESSION`) car elle est simple pour une application web classique et se révoque facilement (déconnexion). | https://www.php.net/manual/fr/book.session.php |
+| Authentification et autorisation : quelle différence ? | L'authentification vérifie qui est la personne (connexion avec e-mail et mot de passe). L'autorisation vérifie ce que cette personne a le droit de faire selon son rôle. Dans mon application, `/connexion` authentifie, et la fonction `exiger()` autorise ou refuse chaque action. | https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html ; https://owasp.org/Top10/A01_2021-Broken_Access_Control/ |
+| Où vérifier les droits ? | Côté serveur, dans chaque route sensible. Masquer un bouton améliore le confort mais ne protège pas, car on peut taper l'adresse à la main. Test réalisé : connecté en `utilisateur`, l'adresse `/clients/1/supprimer` renvoie une page 403. | https://owasp.org/Top10/A01_2021-Broken_Access_Control/ |
+| Que désigne une route ? | Une route associe une méthode HTTP et un motif d'adresse à une fonction qui produit la réponse. Par exemple, `GET /clients/@id` affiche le client dont l'identifiant est dans l'adresse. | https://flightphp.com/learn/routing ; https://developer.mozilla.org/fr/docs/Web/HTTP/Methods |
+| Comment traiter une adresse inexistante ? | Quand aucune route ne correspond, on renvoie le code HTTP 404 avec une page simple. Dans Flight, on définit cette page avec `Flight::map('notFound', ...)`, et `Flight::notFound()` la déclenche (par exemple pour un identifiant absent en base). | https://developer.mozilla.org/fr/docs/Web/HTTP/Status/404 ; https://flightphp.com/learn/routing |
+
 ---
 
 ## Étape 5 : Modèle de données et base SQLite
@@ -161,30 +165,29 @@ Une vue par écran dans `views/`, avec une page commune (`layout.php`). Toutes l
 ---
 
 ## Étape 7 : Authentification et rôles
-
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Inscription | [ ] | … | … |
-| Connexion avec mot de passe haché | [ ] | … | … |
-| Déconnexion | [ ] | … | … |
-| Protection des pages selon le rôle | [ ] | … | … |
-| Contrôle des droits sur chaque route | [ ] | … | … |
+| Inscription | [x] | 2026-12-08 | ETU003392 |
+| Connexion avec mot de passe haché | [x] | 2026-12-08 | ETU003392 |
+| Déconnexion | [x] | 2026-12-08 | ETU003392 |
+| Protection des pages selon le rôle | [x] | 2026-12-08 | ETU003392 |
+| Contrôle des droits sur chaque route | [x] | 2026-12-08 | ETU003392 |
 
 **Test de sécurité réalisé (exemple : changer l'identifiant dans l'adresse) et résultat :**
 
-…
+Connecté en `utilisateur` (serveur), j'ai tapé à la main l'adresse `/clients/1/supprimer` dans la barre d'adresse, alors que le lien « Supprimer » n'est pas affiché pour ce rôle : le serveur a répondu par une page 403 « Accès interdit ». Connecté en `administrateur`, la création d'un client est également refusée. Les droits sont donc vérifiés côté serveur par la fonction `exiger()` dans chaque route, et pas seulement masqués dans l'interface.
+
 
 ---
 
 ## Étape 8 : Maquettes et retours visuels
 
-- [ ] Croquis ou maquettes des écrans principaux ajoutés au dépôt
-- [ ] Messages de succès et d'erreur présents
+- [x] Croquis ou maquettes des écrans principaux ajoutés au dépôt
+- [x] Messages de succès et d'erreur présents
 - [ ] État « liste vide » présent
-- [ ] Indicateur de chargement ou retour après une action
+- [x] Indicateur de chargement ou retour après une action
 
-**Décisions de design prises (couleurs, polices, composants) :** …
-
+**Décisions de design prises (couleurs, polices, composants) :** Palette marron (`#7a3e1d`) sur fond crème (`#faf7f2`) pour rappeler l'univers d'une gargote ; rouge `#b00020` pour les erreurs et vert pour les succès. Police sans-serif du système. Composants réutilisés partout : barre de navigation, tableau, formulaire, bandeau de message. Boutons d'au moins 44 px de haut (WCAG 2.2 : 24 px minimum, 44 px renforcé). Contrastes à vérifier avec un outil avant de citer un ratio.
 ---
 
 ## Étape 9 : Jalon de fin de séance

@@ -18,7 +18,8 @@
 .danger { background: #b00020; color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
 input[type=text] { padding: 6px; width: 300px; max-width: 100%; }
  input[type=password] { padding: 6px; width: 300px; max-width: 100%; } 
-  </style>
+ button { padding: 10px 14px; min-height: 44px; cursor: pointer; }
+ </style>
 </head>
 <body>
     <nav>
@@ -41,5 +42,13 @@ input[type=text] { padding: 6px; width: 300px; max-width: 100%; }
 <?php endif; ?>
         <?= $contenu ?>
     </main>
+ <script>
+document.querySelectorAll('form').forEach(function (f) {
+    f.addEventListener('submit', function () {
+        var b = f.querySelector('button[type=submit]');
+        if (b) { b.disabled = true; b.textContent = 'Envoi en cours…'; }
+    });
+});
+</script>
 </body>
 </html>
