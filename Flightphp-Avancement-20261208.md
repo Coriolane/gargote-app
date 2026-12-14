@@ -44,8 +44,7 @@
 | 6 | Tableau de bord | Terminé | 2026-12-14 |
 | 7 | Profil et paramètres | Terminé | 2026-12-14 |
 | 8 | Navigation et retours à l'utilisateur | Terminé | 2026-12-14 |
-| 9 | Design finalisé | En cours | … |
-| 10 | Jalon final et démonstration | À faire | … |
+| 10 | Jalon final et démonstration | En cours | … |
 
 ---
 
@@ -217,12 +216,12 @@ Test extérieur restant à réaliser avant le rendu : une personne hors du binô
 
 ---
 
-## Étape 10 : Jalon final et démonstration
+# Étape 10 : Jalon final et démonstration
 
-- [ ] Dépôt Git propre, avec un historique de commits lisible
-- [ ] `README` à jour (installation, lancement, comptes de démonstration)
-- [ ] `schema.sql` et `seed.sql` à jour
-- [ ] Maquettes et charte ajoutées au dépôt
+- [x] Dépôt Git propre, avec un historique de commits lisible
+- [x] `README` à jour (in#stallation, lancement, comptes de démonstration)
+- [x] `schema.sql` et `seed.sql` à jour
+- [x] Maquettes et charte ajoutées au dépôt
 - [ ] Note de recherche complète, sources incluses
 
 **Scénario de démonstration réalisé sans erreur :**
@@ -255,6 +254,8 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 6 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la création du tableau de bord : périodes, indicateurs, requêtes SQL et graphique en barres | PHP lint, reconstruction SQLite, tests des quatre périodes et accès utilisateur interdit | J'ai vérifié les totaux avec les données démo et intégré l'affichage au projet |
 | 7 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout du profil, du changement de mot de passe et de la protection du rôle | PHP lint, reconstruction SQLite et tests HTTP du profil, du rôle injecté et du mot de passe | J'ai vérifié les validations et intégré les vues au projet |
 | 8 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'amélioration de la navigation : fil d'Ariane, retours, états vides et messages accessibles | PHP lint et vérification des vues, redirections et retours navigateur | J'ai relu les écrans, adapté les consignes et intégré les améliorations |
+| 9 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la charte visuelle, au responsive et au calcul des contrastes | Vérification PHP, mesure des contrastes avec Node.js et ajout des composants responsive | J'ai relu l'interface, appliqué les ajustements et conservé la charte |
+| 10 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la préparation du jalon final : vérification du README, du dépôt, des scripts et des livrables | Base reconstruite, syntaxe PHP vérifiée, Git propre et historique des commits consulté | J'ai vérifié les livrables disponibles ; le scénario complet reste à réaliser par moi |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -280,6 +281,7 @@ Une ligne par séance de travail.
 | 2026-12-14 | ≈ 1 h | Étape 6 niveau 2 : tableau de bord, périodes, indicateurs, chiffre d'affaires livré et graphique | Étape 7 : profil et paramètres | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 7 niveau 2 : profil, modification du nom et de l'e-mail, ancien mot de passe et protection du rôle | Étape 8 : navigation et retours à l'utilisateur | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 8 niveau 2 : fil d'Ariane, retours, redirections, états vides et messages accessibles | Étape 9 : design finalisé | Aucun |
+| 2026-12-14 | ≈ 30 min | Étape 9-10 niveau 2 : charte responsive, contrastes, vérification des scripts et préparation du jalon final | Test extérieur, finalisation de la note de recherche et scénario complet | Aucun |
 
 ---
 
