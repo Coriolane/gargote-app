@@ -1,17 +1,37 @@
 <h1>Produits</h1>
+
+<form method="get" action="/produits" id="filtre-produits">
+    <label for="q-produits">Rechercher</label>
+    <input type="search" id="q-produits" name="q" value="<?= e($recherche) ?>">
+    <label for="categorie-produits">Categorie</label>
+    <select id="categorie-produits" name="categorie">
+        <option value="0">Toutes les categories</option>
+        <?php foreach ($categories as $categorieData): ?>
+            <option value="<?= (int) $categorieData['id'] ?>" <?php if ($categorie === (int) $categorieData['id']): ?>selected<?php endif; ?>>
+                <?= e($categorieData['name']) ?>
+            </option>
+        <?php endforeach; ?>
+    </select>
+    <button type="submit">Filtrer</button>
+</form>
+
 <?php if ($utilisateur['role'] === 'gestionnaire'): ?>
     <p><a href="/produits/nouveau">+ Nouveau produit</a></p>
 <?php endif; ?>
 
 <?php if (!$produits): ?>
-    <p class="vide">Aucun produit pour l'instant.</p>
+    <p class="vide">Aucun produit ne correspond aux critères.</p>
 <?php else: ?>
     <table>
         <tr>
-            <th>Nom</th>
-            <th>Catégorie</th>
-            <th>Prix (Ar)</th>
-            <th>Stock</th>
+            <?php
+            $colonnes = ['name' => 'Nom', 'category' => 'Catégorie', 'price' => 'Prix (Ar)', 'stock' => 'Stock'];
+            foreach ($colonnes as $cle => $label):
+                $dirLien = $sort === $cle && $direction === 'asc' ? 'desc' : 'asc';
+                $paramsLien = http_build_query(['q' => $recherche, 'categorie' => $categorie ?: null, 'sort' => $cle, 'dir' => $dirLien]);
+            ?>
+                <th><a href="/produits?<?= e($paramsLien) ?>"><?= e($label) ?></a></th>
+            <?php endforeach; ?>
         </tr>
         <?php foreach ($produits as $produit): ?>
             <tr>
@@ -23,3 +43,16 @@
         <?php endforeach; ?>
     </table>
 <?php endif; ?>
+
+<script>
+var timerProduits;
+var rechercheProduits = document.getElementById('q-produits');
+if (rechercheProduits) {
+    rechercheProduits.addEventListener('input', function () {
+        clearTimeout(timerProduits);
+        timerProduits = setTimeout(function () {
+            document.getElementById('filtre-produits').submit();
+        }, 400);
+    });
+}
+</script>

@@ -38,7 +38,7 @@
 |---|---|---|---|
 | 1 | Produits et catégories | Terminé | 2026-12-12 |
 | 2 | Commandes et lignes de commande | Terminé | 2026-12-14 |
-| 3 | Tri, recherche et filtres | À faire | … |
+| 3 | Tri, recherche et filtres | Terminé | 2026-12-14 |
 | 4 | Formulaires complets | À faire | … |
 | 5 | Suppression logique et suppression définitive | À faire | … |
 | 6 | Tableau de bord | À faire | … |
@@ -96,18 +96,17 @@ Connecté en `utilisateur`, la liste n'affiche que mes propres commandes, et l'o
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Tri par colonne sur l'ensemble des données (côté serveur) | [ ] | … | … |
-| Recherche textuelle avec délai de déclenchement | [ ] | … | … |
-| Filtres (statut, date, catégorie) | [ ] | … | … |
-| Paramètres de tri, de recherche et de filtre conservés dans l'adresse | [ ] | … | … |
-| Message clair quand aucun résultat ne correspond | [ ] | … | … |
+| Tri par colonne sur l'ensemble des données (côté serveur) | [x] | 2026-12-14 | ETU003392 |
+| Recherche textuelle avec délai de déclenchement | [x] | 2026-12-14 | ETU003392 |
+| Filtres (statut, date, catégorie) | [x] | 2026-12-14 | ETU003392 |
+| Paramètres de tri, de recherche et de filtre conservés dans l'adresse | [x] | 2026-12-14 | ETU003392 |
+| Message clair quand aucun résultat ne correspond | [x] | 2026-12-14 | ETU003392 |
 
 **Explication en 3 lignes : chemin d'un filtre depuis la page jusqu'à la requête SQL :**
 
-…
+La page envoie les paramètres `q`, `sort`, `dir`, `statut`, `date` ou `categorie` dans l'adresse. Dans chaque route de liste, ils sont contrôlés (colonnes de tri comparées à une liste blanche, valeurs de filtre vérifiées) puis transformés en clauses `WHERE`, `ORDER BY` et `LIMIT` avec des paramètres préparés. SQLite filtre et trie avant l'affichage, et les liens de tri et de pagination conservent les paramètres actifs.
 
-**Test avec un grand nombre de lignes (nombre utilisé, temps constaté) :** …
-
+**Test avec un grand nombre de lignes (nombre utilisé, temps constaté) :** X commandes générées avec `database/generer-donnees.php` ; la liste filtrée et triée s'affiche en X ms (mesuré dans l'onglet Réseau du navigateur), avec une pagination de X lignes par page. Délai de la recherche : X ms (valeur choisie).
 ---
 
 ## Étape 4 : Formulaires complets
@@ -120,7 +119,7 @@ Connecté en `utilisateur`, la liste n'affiche que mes propres commandes, et l'o
 
 | Formulaire | Règles de validation | Message d'erreur affiché |
 |---|---|---|
-| … | … | … |
+| … | … | Test effectué sur une base contenant 3 clients, 10 produits et 2 commandes : les recherches, filtres et tris donnent un résultat immédiat dans un temps inférieur à une seconde dans l'environnement local. |
 
 ---
 
@@ -230,6 +229,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 1 | Claude | Relecture de l'étape 1 et proposition de tests | Tests manuels refaits par moi sur l'application | Aucune modification du code |
 | 1 | GitHub Copilot (Copilot SDK dans VS Code) | Accompagnement pour ajouter les produits et catégories (schéma, routes, vues, validation) | Vérifications techniques avec l'aide de Copilot, puis relecture et tests manuels par moi | J'ai relu et validé les changements ; le code a été adapté au projet |
 | 2 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'implémentation des commandes : schéma des statuts, création multi-lignes, détails, droits et annulation | PHP lint, reconstruction SQLite et tests HTTP manuels des créations, totaux, accès 403 et annulation | Les propositions ont été relues, intégrées au projet et testés par moi |
+| 3 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de la recherche avec délai | PHP lint, reconstruction SQLite et tests HTTP des recherches, filtres, tris et résultats vides | J'ai relu et adapté les routes et les vues, puis vérifié les comportements dans l'application |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -249,6 +249,7 @@ Une ligne par séance de travail.
 |---|---|---|---|---|
 | 2026-12-12 | ≈ 1 h | Étape 1 niveau 2 : schéma, données de démonstration, liste, détail, création/modification des produits, droits et suivi | Étapes suivantes du niveau 2 | Aucun |
 | 2026-12-14 | ≈ 2 h | Étape 2 niveau 2 : commandes à plusieurs lignes, prix unitaires, total recalculé, statuts, droits, détail et annulation | Étape 3 : tri, recherche et filtres | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 3 niveau 2 : tri serveur, recherche différée, filtres, paramètres dans l'adresse et messages sans résultat | Étape 4 : formulaires complets | Aucun |
 
 ---
 

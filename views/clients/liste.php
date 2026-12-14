@@ -1,15 +1,24 @@
 <h1>Clients</h1>
+
+<form method="get" action="/clients" id="filtre-clients">
+    <label for="q-clients">Rechercher</label>
+    <input type="search" id="q-clients" name="q" value="<?= e($recherche) ?>">
+    <button type="submit">Filtrer</button>
+</form>
+
 <?php if (in_array($utilisateur['role'], ['utilisateur', 'gestionnaire'], true)): ?>
     <p><a href="/clients/nouveau">+ Nouveau client</a></p>
 <?php endif; ?>
 <?php if ($total === 0): ?>
-    <p class="vide">Aucun client pour l'instant.</p>
+    <p class="vide">Aucun client ne correspond aux critères.</p>
 <?php else: ?>
     <table>
         <tr>
-            <th>Nom</th>
-            <th>Téléphone</th>
-            <th>E-mail</th>
+            <?php foreach (['name' => 'Nom', 'phone' => 'Téléphone', 'email' => 'E-mail'] as $cle => $label):
+                $dirLien = $sort === $cle && $direction === 'asc' ? 'desc' : 'asc';
+            ?>
+                <th><a href="/clients?<?= e(http_build_query(['q' => $recherche, 'sort' => $cle, 'dir' => $dirLien])) ?>"><?= e($label) ?></a></th>
+            <?php endforeach; ?>
         </tr>
         <?php foreach ($clients as $c): ?>
             <tr>
@@ -22,11 +31,24 @@
 
     <p class="pagination">
         <?php if ($page > 1): ?>
-            <a href="/clients?page=<?= $page - 1 ?>">Précédent</a>
+            <a href="/clients?<?= e(http_build_query(['page' => $page - 1, 'q' => $recherche, 'sort' => $sort, 'dir' => $direction])) ?>">Précédent</a>
         <?php endif; ?>
         <span>Page <?= $page ?> sur <?= $nbPages ?></span>
         <?php if ($page < $nbPages): ?>
-            <a href="/clients?page=<?= $page + 1 ?>">Suivant</a>
+            <a href="/clients?<?= e(http_build_query(['page' => $page + 1, 'q' => $recherche, 'sort' => $sort, 'dir' => $direction])) ?>">Suivant</a>
         <?php endif; ?>
     </p>
 <?php endif; ?>
+
+<script>
+var timerClients;
+var rechercheClients = document.getElementById('q-clients');
+if (rechercheClients) {
+    rechercheClients.addEventListener('input', function () {
+        clearTimeout(timerClients);
+        timerClients = setTimeout(function () {
+            document.getElementById('filtre-clients').submit();
+        }, 400);
+    });
+}
+</script>

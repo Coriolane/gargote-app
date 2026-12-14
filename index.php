@@ -180,15 +180,49 @@ Flight::route('GET /', function () {
 Flight::route('GET /produits', function () {
     if (!exiger(LECTURE)) return;
 
-    $stmt = Flight::db()->query(
+    $query = Flight::request()->query;
+    $recherche = trim((string) ($query['q'] ?? ''));
+    $categorie = (int) ($query['categorie'] ?? 0);
+    $sort = (string) ($query['sort'] ?? 'name');
+    $direction = strtolower((string) ($query['dir'] ?? 'asc')) === 'desc' ? 'DESC' : 'ASC';
+    $colonnes = [
+        'name' => 'p.name',
+        'price' => 'p.price',
+        'stock' => 'p.stock',
+        'category' => 'c.name',
+    ];
+    $colonneSql = $colonnes[$sort] ?? $colonnes['name'];
+
+    $where = [];
+    $params = [];
+    if ($recherche !== '') {
+        $where[] = '(p.name LIKE ? OR c.name LIKE ?)';
+        $params[] = '%' . $recherche . '%';
+        $params[] = '%' . $recherche . '%';
+    }
+    if ($categorie > 0) {
+        $where[] = 'p.category_id = ?';
+        $params[] = $categorie;
+    }
+    $sqlWhere = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+    $db = Flight::db();
+    $stmt = $db->prepare(
         'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
          FROM products p
-         JOIN categories c ON c.id = p.category_id
-         ORDER BY p.name'
+         JOIN categories c ON c.id = p.category_id'
+        . $sqlWhere
+        . ' ORDER BY ' . $colonneSql . ' ' . $direction
     );
+    $stmt->execute($params);
 
     afficher('produits/liste', [
         'produits' => $stmt->fetchAll(),
+        'categories' => $db->query('SELECT * FROM categories ORDER BY name')->fetchAll(),
+        'recherche' => $recherche,
+        'categorie' => $categorie,
+        'sort' => $sort,
+        'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
     ], 'Produits');
 });
 
@@ -312,12 +346,39 @@ Flight::route('GET /commandes', function () {
 
     $db = Flight::db();
     $utilisateur = $_SESSION['user'];
+    $query = Flight::request()->query;
+    $recherche = trim((string) ($query['q'] ?? ''));
+    $statut = (string) ($query['statut'] ?? '');
+    $date = (string) ($query['date'] ?? '');
+    $sort = (string) ($query['sort'] ?? 'created_at');
+    $direction = strtolower((string) ($query['dir'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
+    $colonnes = [
+        'id' => 'o.id',
+        'customer' => 'c.name',
+        'status' => 'o.status',
+        'total' => 'total',
+        'created_at' => 'o.created_at',
+    ];
+    $colonneSql = $colonnes[$sort] ?? $colonnes['created_at'];
     $params = [];
     $where = '';
 
     if (!in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)) {
         $where = ' WHERE o.user_id = ?';
         $params[] = (int) $utilisateur['id'];
+    }
+    if ($recherche !== '') {
+        $where .= ($where === '' ? ' WHERE ' : ' AND ') . '(c.name LIKE ? OR u.name LIKE ?)';
+        $params[] = '%' . $recherche . '%';
+        $params[] = '%' . $recherche . '%';
+    }
+    if (in_array($statut, ['draft', 'validated', 'delivered', 'cancelled'], true)) {
+        $where .= ($where === '' ? ' WHERE ' : ' AND ') . 'o.status = ?';
+        $params[] = $statut;
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $where .= ($where === '' ? ' WHERE ' : ' AND ') . 'date(o.created_at) = date(?)';
+        $params[] = $date;
     }
 
     $stmt = $db->prepare(
@@ -329,12 +390,17 @@ Flight::route('GET /commandes', function () {
          LEFT JOIN order_lines l ON l.order_id = o.id'
         . $where
         . ' GROUP BY o.id
-         ORDER BY o.created_at DESC, o.id DESC'
+         ORDER BY ' . $colonneSql . ' ' . $direction
     );
     $stmt->execute($params);
 
     afficher('commandes/liste', [
         'commandes' => $stmt->fetchAll(),
+        'recherche' => $recherche,
+        'statut' => $statut,
+        'date' => $date,
+        'sort' => $sort,
+        'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
     ], 'Commandes');
 });
 
@@ -654,15 +720,44 @@ Flight::route('GET /clients', function () {
     if (!exiger(LECTURE)) return;
     $db = Flight::db();
     $parPage = 5;
+    $query = Flight::request()->query;
+    $recherche = trim((string) ($query['q'] ?? ''));
+    $sort = (string) ($query['sort'] ?? 'id');
+    $direction = strtolower((string) ($query['dir'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
+    $colonnes = [
+        'id' => 'id',
+        'name' => 'name',
+        'phone' => 'phone',
+        'email' => 'email',
+    ];
+    $colonneSql = $colonnes[$sort] ?? $colonnes['id'];
 
-    $total = (int) $db->query('SELECT COUNT(*) FROM customers')->fetchColumn();
+    $where = '';
+    $params = [];
+    if ($recherche !== '') {
+        $where = ' WHERE name LIKE ? OR phone LIKE ? OR email LIKE ?';
+        $params[] = '%' . $recherche . '%';
+        $params[] = '%' . $recherche . '%';
+        $params[] = '%' . $recherche . '%';
+    }
+
+    $stmtTotal = $db->prepare('SELECT COUNT(*) FROM customers' . $where);
+    $stmtTotal->execute($params);
+    $total = (int) $stmtTotal->fetchColumn();
     $nbPages = max(1, (int) ceil($total / $parPage));
 
     // Numéro de page : entier entre 1 et le nombre de pages
     $page = (int) (Flight::request()->query['page'] ?? 1);
     $page = min(max(1, $page), $nbPages);
 
-    $stmt = $db->prepare('SELECT * FROM customers ORDER BY id DESC LIMIT :limite OFFSET :decalage');
+    $stmt = $db->prepare(
+        'SELECT * FROM customers' . $where
+        . ' ORDER BY ' . $colonneSql . ' ' . $direction
+        . ' LIMIT :limite OFFSET :decalage'
+    );
+    foreach ($params as $index => $param) {
+        $stmt->bindValue($index + 1, $param);
+    }
     $stmt->bindValue(':limite', $parPage, PDO::PARAM_INT);
     $stmt->bindValue(':decalage', ($page - 1) * $parPage, PDO::PARAM_INT);
     $stmt->execute();
@@ -672,6 +767,9 @@ Flight::route('GET /clients', function () {
         'page'    => $page,
         'nbPages' => $nbPages,
         'total'   => $total,
+        'recherche' => $recherche,
+        'sort' => $sort,
+        'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
     ], 'Clients');
 });
 
