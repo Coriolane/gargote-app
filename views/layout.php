@@ -30,6 +30,7 @@
         .vide { padding: 24px; background: #fff; text-align: center; color: #666; }
         .erreur { color: var(--erreur); font-size: 0.9em; }
         .succes { background: #e6f4ea; color: var(--succes); padding: 12px; margin-bottom: 16px; border-left: 4px solid var(--succes); }
+        .network-status { background: #fff3e0; padding: 12px 16px; border-left: 4px solid var(--accent); }
         .danger { background: var(--erreur); color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
         input, select { padding: 10px; width: 300px; max-width: 100%; border: 1px solid #777; border-radius: 4px; }
         input[type=checkbox] { width: auto; min-height: 0; }
@@ -73,6 +74,12 @@
     <?php endif; ?>
 </nav>
     <main>
+    <p id="connection-status" class="network-status" role="status" aria-live="polite" hidden
+       data-offline="<?= e(t('network.offline')) ?>"
+       data-online="<?= e(t('network.online')) ?>"
+       data-failure="<?= e(t('network.failure')) ?>"
+       data-retry="<?= e(t('network.retry')) ?>"
+       data-sending="<?= e(t('network.sending')) ?>"></p>
         <?php
         $chemin = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
         $segments = [];
@@ -107,11 +114,113 @@
         <?= $contenu ?>
     </main>
  <script>
-document.querySelectorAll('form').forEach(function (f) {
-    f.addEventListener('submit', function () {
-        var b = f.querySelector('button[type=submit]');
-        if (b) { b.disabled = true; b.textContent = 'Envoi en cours…'; }
+var connectionStatus = document.getElementById('connection-status');
+
+function showConnectionStatus(message) {
+    connectionStatus.textContent = message;
+    connectionStatus.hidden = false;
+}
+
+window.addEventListener('offline', function () {
+    showConnectionStatus(connectionStatus.dataset.offline);
+});
+
+window.addEventListener('online', function () {
+    showConnectionStatus(connectionStatus.dataset.online);
+});
+
+if (!navigator.onLine) {
+    showConnectionStatus(connectionStatus.dataset.offline);
+}
+
+document.querySelectorAll('form').forEach(function (form) {
+    var submitButton = form.querySelector('button[type=submit]');
+    var submissionKey = form.querySelector('input[name="submission_key"]');
+    if (!submissionKey) {
+        form.addEventListener('submit', function () {
+            if (submitButton) {
+                submitButton.disabled = true;
+                submitButton.textContent = connectionStatus.dataset.sending;
+            }
+        });
+        return;
+    }
+
+    var initialButtonText = submitButton ? submitButton.textContent : '';
+    var requestStatus = document.createElement('p');
+    requestStatus.className = 'erreur';
+    requestStatus.setAttribute('role', 'alert');
+    requestStatus.hidden = true;
+
+    var retryButton = document.createElement('button');
+    retryButton.type = 'button';
+    retryButton.textContent = connectionStatus.dataset.retry;
+    retryButton.hidden = true;
+    form.appendChild(requestStatus);
+    form.appendChild(retryButton);
+
+    var sending = false;
+
+    async function sendForm() {
+        if (sending || !form.reportValidity()) return;
+        if (!navigator.onLine) {
+            requestStatus.textContent = connectionStatus.dataset.offline;
+            requestStatus.hidden = false;
+            retryButton.hidden = false;
+            return;
+        }
+
+        sending = true;
+        requestStatus.hidden = true;
+        retryButton.hidden = true;
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = connectionStatus.dataset.sending;
+        }
+
+        var controller = new AbortController();
+        var timeout = window.setTimeout(function () {
+            controller.abort();
+        }, 15000);
+
+        try {
+            var response = await fetch(form.action, {
+                method: form.method,
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal
+            });
+            if (response.status >= 500) throw new Error('server');
+            if (response.redirected) {
+                window.location.assign(response.url);
+                return;
+            }
+            document.open();
+            document.write(await response.text());
+            document.close();
+        } catch (error) {
+            var message = navigator.onLine
+                ? connectionStatus.dataset.failure
+                : connectionStatus.dataset.offline;
+            requestStatus.textContent = message;
+            requestStatus.hidden = false;
+            retryButton.hidden = false;
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = initialButtonText;
+            }
+        } finally {
+            window.clearTimeout(timeout);
+            sending = false;
+        }
+    }
+
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        sendForm();
     });
+    retryButton.addEventListener('click', sendForm);
 });
 </script>
 </body>

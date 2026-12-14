@@ -2,6 +2,12 @@
 
 <form method="post" action="<?= e($action) ?>">
     <?= champCsrf() ?>
+    <?php if ($action === '/produits'): ?>
+        <?= champSoumission($submissionKey ?? null) ?>
+    <?php endif; ?>
+    <?php if (isset($erreurs['_soumission'])): ?>
+        <p class="erreur" role="alert"><?= e($erreurs['_soumission']) ?></p>
+    <?php endif; ?>
     <p>
         <label for="name">Nom *</label><br>
         <input type="text" id="name" name="name" value="<?= e($produit['name']) ?>" required maxlength="100">

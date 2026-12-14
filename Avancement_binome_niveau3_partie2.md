@@ -116,19 +116,21 @@ Les libellés principaux (menus, titres, boutons, messages de succès et d'erreu
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Message clair lorsqu'une requête échoue faute de réseau | [ ] | … | … |
-| Saisie du formulaire conservée après l'échec | [ ] | … | … |
-| Bouton pour réessayer | [ ] | … | … |
-| Détection de l'état en ligne ou hors ligne | [ ] | … | … |
-| Aucun doublon créé lorsque l'utilisateur réessaie | [ ] | … | … |
+| Message clair lorsqu'une requête échoue faute de réseau | [x] | 2026-12-14 | ETU003392 |
+| Saisie du formulaire conservée après l'échec | [x] | 2026-12-14 | ETU003392 |
+| Bouton pour réessayer | [x] | 2026-12-14 | ETU003392 |
+| Détection de l'état en ligne ou hors ligne | [x] | 2026-12-14 | ETU003392 |
+| Aucun doublon créé lorsque l'utilisateur réessaie | [x] | 2026-12-14 | ETU003392 |
 
 **Méthode du test (par exemple coupure du réseau dans les outils du navigateur) et résultat :**
 
-…
+Le mode hors ligne du navigateur affiche le message dédié sans effacer le formulaire. Un échec réseau simulé conserve les champs et propose « Réessayer l’envoi ». Le rejeu des mêmes envois client et commande redirige vers leur enregistrement existant ; aucun doublon n'est créé.
 
 **Explication en 3 lignes : pourquoi un nouvel essai peut créer un doublon et comment l'éviter :**
 
-…
+Si le serveur enregistre la demande mais que la réponse se perd, l'utilisateur peut penser que l'envoi a échoué.
+Le formulaire renvoie alors la même clé, stockée avec la création dans une transaction SQLite.
+Une clé déjà utilisée renvoie vers l’objet existant au lieu de créer un second objet.
 
 ---
 
@@ -176,6 +178,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 1 | GitHub Copilot (Copilot SDK dans VS Code) | Ajouter le journal des actions liées à la corbeille et relier restauration/suppression aux éléments | PHP lint, reconstruction SQLite, test HTTP de restauration, vérification du journal administrateur et test du blocage des données liées | J'ai relu les règles, intégré les requêtes préparées et vérifié les actions avec l'administrateur |
 | 2 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout des alertes de stock bas et de commande en retard au tableau de bord | PHP lint, base reconstruite, alertes comptées dans SQLite et liens HTTP vérifiés sur les listes | J'ai vérifié les critères, le seuil et les résultats affichés puis intégré les changements |
 | 3 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à relier la table des préférences aux libellés français/malgaches et aux alertes | PHP lint, test de persistance entre sessions et test d'activation/désactivation des alertes | J'ai vérifié les deux langues et les préférences récupérées depuis la base |
+| 4 | GitHub Copilot (Copilot SDK dans VS Code) | aide a la repris du pertede connexion  empecher les creations en double lors d'un nouvel essai | PHP lint, schéma exécuté en mémoire, mode hors ligne et échec réseau testés dans le navigateur, rejeu des créations client et commande vérifié | J'ai contrôlé les champs conservés et les destinations de rejeu ; les données de test ont été supprimées |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -193,9 +196,10 @@ Une ligne par séance de travail.
 
 | Date | Durée | Réalisé | Reste à faire | Blocages |
 |---|---|---|---|---|
-| 2026-12-14 | ≈ 1 h | Étape 1 niveau 3 partie 2 : journal des actions, corbeille, restauration, suppression définitive contrôlée et règle des données liées | Étape 2 : alertes du tableau de bord | Aucun |
-| 2026-12-14 | ≈ 1 h | Étape 2 niveau 3 partie 2 : alertes de stock bas et commandes en retard, liens vers filtres adaptés | Étape 3 : préférences de l'utilisateur | Aucun |
-| 2026-12-14 | ≈ 1 h | Étape 3 niveau 3 partie 2 : choix français/malgache, alertes activables et préférences conservées en base | Étape 4 : gestion de la perte de connexion | Aucun |
+| 2026-12-14 | ≈ 1h | Étape 1 niveau 3 partie 2 : journal des actions, corbeille, restauration, suppression définitive contrôlée et règle des données liées | Étape 2 : alertes du tableau de bord | Aucun |
+| 2026-12-14 | ≈ 1h | Étape 2 niveau 3 partie 2 : alertes de stock bas et commandes en retard, liens vers filtres adaptés | Étape 3 : préférences de l'utilisateur | Aucun |
+| 2026-12-14 | ≈ 1h | Étape 3 niveau 3 partie 2 : choix français/malgache, alertes activables et préférences conservées en base | Étape 4 : gestion de la perte de connexion | Aucun |
+| 2026-12-14 | ≈ 1h | Étape 4 niveau 3 partie 2 : état hors ligne, formulaire conservé, bouton réessayer et anti-doublon avec clé d'idempotence | Étape 5 : contrôle qualité final | Aucun |
 
 ---
 

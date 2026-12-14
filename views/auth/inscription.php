@@ -2,6 +2,10 @@
 
 <form method="post" action="/inscription">
     <?= champCsrf() ?>
+    <?= champSoumission($submissionKey ?? null) ?>
+    <?php if (isset($erreurs['_soumission'])): ?>
+        <p class="erreur" role="alert"><?= e($erreurs['_soumission']) ?></p>
+    <?php endif; ?>
     <p>
         <label for="name">Nom *</label><br>
         <input type="text" id="name" name="name" value="<?= e($valeurs['name']) ?>" required maxlength="100">

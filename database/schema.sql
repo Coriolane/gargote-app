@@ -121,3 +121,12 @@ CREATE TABLE user_preferences (
                        CHECK (notifications_enabled IN (0, 1)),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- Empêche de créer deux fois la même ressource lors d'un nouvel envoi
+CREATE TABLE form_submissions (
+    submission_key TEXT PRIMARY KEY,
+    user_id        INTEGER,
+    target_path    TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);

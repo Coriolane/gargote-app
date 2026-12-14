@@ -44,7 +44,7 @@ Puis ouvrir http://localhost:8000
 
 ## État d'avancement
 
-Niveau 3, partie 2 en cours : journal des actions, alertes du tableau de bord, préférences persistantes et gestion de la perte de connexion.
+Niveau 3, partie 2 en cours : journal des actions, alertes du tableau de bord, préférences persistantes et reprise après perte de connexion. Il reste le contrôle qualité et la démonstration finale.
 
 ## Fonctionnalités principales
 
@@ -70,4 +70,5 @@ Niveau 3, partie 2 en cours : journal des actions, alertes du tableau de bord, p
 - Charte visuelle documentée dans `docs/charte.md`
 - Journal des actions sensibles consultable par l'administrateur
 - Préférences persistantes par utilisateur : interface en français ou malgache et alertes activables/désactivables
+- Envoi récupérable après une perte de connexion pour les créations de clients, produits, commandes et comptes, avec protection contre les doublons
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

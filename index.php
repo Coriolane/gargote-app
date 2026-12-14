@@ -28,6 +28,20 @@ Flight::register('db', PDO::class, ['sqlite:' . __DIR__ . '/database/gargote.sql
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $pdo->exec('PRAGMA foreign_keys = ON');
+    $migration = $pdo->query(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'form_submissions'"
+    );
+    if (!$migration->fetchColumn()) {
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS form_submissions (
+            submission_key TEXT PRIMARY KEY,
+            user_id INTEGER,
+            target_path TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime(\'now\')),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            )'
+        );
+    }
 });
 
 // Échappe le texte avant de l'afficher (protège contre l'injection de HTML/JS)
@@ -149,6 +163,67 @@ function jetonCsrf(): string
 function champCsrf(): string
 {
     return '<input type="hidden" name="csrf_token" value="' . e(jetonCsrf()) . '">';
+}
+
+function nouvelleCleSoumission(): string
+{
+    return bin2hex(random_bytes(32));
+}
+
+function champSoumission(?string $cle = null): string
+{
+    if ($cle === null || !preg_match('/\A[a-f0-9]{64}\z/i', $cle)) {
+        $cle = nouvelleCleSoumission();
+    }
+    return '<input type="hidden" name="submission_key" value="' . e(strtolower($cle)) . '">';
+}
+
+function cleSoumissionDepuis(array $post): string
+{
+    $cle = (string) ($post['submission_key'] ?? '');
+    return preg_match('/\A[a-f0-9]{64}\z/i', $cle) ? strtolower($cle) : '';
+}
+
+function redirigerSiSoumissionTraitee(PDO $db, string $cle): bool
+{
+    if ($cle === '') return false;
+
+    $stmt = $db->prepare('SELECT target_path FROM form_submissions WHERE submission_key = ?');
+    $stmt->execute([$cle]);
+    $chemin = $stmt->fetchColumn();
+    if ($chemin === false) return false;
+    if (!is_string($chemin) || $chemin === '') {
+        throw new RuntimeException('Soumission enregistrée sans destination.');
+    }
+
+    messageFlash(t('network.alreadyProcessed'));
+    Flight::redirect($chemin);
+    return true;
+}
+
+function demarrerSoumission(PDO $db, string $cle, ?int $userId): bool
+{
+    $db->beginTransaction();
+    $stmt = $db->prepare(
+        'INSERT OR IGNORE INTO form_submissions (submission_key, user_id) VALUES (?, ?)'
+    );
+    $stmt->execute([$cle, $userId]);
+    if ($stmt->rowCount() === 1) return true;
+
+    $db->rollBack();
+    return false;
+}
+
+function terminerSoumission(PDO $db, string $cle, string $chemin): void
+{
+    $stmt = $db->prepare(
+        'UPDATE form_submissions SET target_path = ? WHERE submission_key = ?'
+    );
+    $stmt->execute([$chemin, $cle]);
+    if ($stmt->rowCount() !== 1) {
+        throw new RuntimeException('Impossible d’enregistrer la destination de la soumission.');
+    }
+    $db->commit();
 }
 
 function verifierJetonCsrf(): bool
@@ -525,6 +600,7 @@ Flight::route('GET /produits/nouveau', function () {
 
     afficher('produits/formulaire', [
         'produit' => ['name' => '', 'price' => '', 'stock' => '', 'category_id' => ''],
+        'submissionKey' => nouvelleCleSoumission(),
         'categories' => Flight::db()->query('SELECT * FROM categories ORDER BY name')->fetchAll(),
         'erreurs' => [],
         'action' => '/produits',
@@ -535,12 +611,21 @@ Flight::route('GET /produits/nouveau', function () {
 Flight::route('POST /produits', function () {
     if (!exiger(PRODUIT_ECRITURE)) return;
 
-    [$donnees, $erreurs] = validerProduit(Flight::request()->data->getData());
+    $post = Flight::request()->data->getData();
+    $db = Flight::db();
+    $submissionKey = cleSoumissionDepuis($post);
+    if (redirigerSiSoumissionTraitee($db, $submissionKey)) return;
+
+    [$donnees, $erreurs] = validerProduit($post);
+    if ($submissionKey === '') {
+        $erreurs['_soumission'] = 'Formulaire invalide ou expiré. Rechargez la page avant de réessayer.';
+    }
     $categories = Flight::db()->query('SELECT * FROM categories ORDER BY name')->fetchAll();
 
     if ($erreurs) {
         afficher('produits/formulaire', [
             'produit' => $donnees,
+            'submissionKey' => $submissionKey,
             'categories' => $categories,
             'erreurs' => $erreurs,
             'action' => '/produits',
@@ -549,13 +634,25 @@ Flight::route('POST /produits', function () {
         return;
     }
 
-    $stmt = Flight::db()->prepare(
-        'INSERT INTO products (name, price, stock, category_id) VALUES (?, ?, ?, ?)'
-    );
-    $stmt->execute([$donnees['name'], $donnees['price'], $donnees['stock'], $donnees['category_id']]);
+    $userId = (int) $_SESSION['user']['id'];
+    if (!demarrerSoumission($db, $submissionKey, $userId)) {
+        redirigerSiSoumissionTraitee($db, $submissionKey);
+        return;
+    }
+    try {
+        $stmt = $db->prepare(
+            'INSERT INTO products (name, price, stock, category_id) VALUES (?, ?, ?, ?)'
+        );
+        $stmt->execute([$donnees['name'], $donnees['price'], $donnees['stock'], $donnees['category_id']]);
+        $productId = (int) $db->lastInsertId();
+        terminerSoumission($db, $submissionKey, '/produits/' . $productId);
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $exception;
+    }
 
     messageFlash('Produit créé avec succès.');
-    Flight::redirect('/produits/' . Flight::db()->lastInsertId());
+    Flight::redirect('/produits/' . $productId);
 });
 
 // Modification d'un produit
@@ -714,6 +811,7 @@ Flight::route('GET /commandes/nouveau', function () {
     afficher('commandes/formulaire', [
         'commande' => ['customer_id' => ''],
         'lignes' => [['product_id' => '', 'quantity' => 1]],
+        'submissionKey' => nouvelleCleSoumission(),
         'clients' => Flight::db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
         'produits' => Flight::db()->query(
             'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
@@ -730,11 +828,18 @@ Flight::route('POST /commandes', function () {
     if (!exiger(ECRITURE)) return;
 
     $post = Flight::request()->data->getData();
+    $submissionKey = cleSoumissionDepuis($post);
+    $db = Flight::db();
+    if (redirigerSiSoumissionTraitee($db, $submissionKey)) return;
+
     $customerId = (int) ($post['customer_id'] ?? 0);
     $productIds = $post['product_id'] ?? [];
     $quantities = $post['quantity'] ?? [];
     $erreurs = [];
 
+    if ($submissionKey === '') {
+        $erreurs['_soumission'] = 'Formulaire invalide ou expiré. Rechargez la page avant de réessayer.';
+    }
     if (!trouverClient((string) $customerId)) {
         $erreurs['customer_id'] = 'Choisissez un client valide.';
     }
@@ -743,7 +848,6 @@ Flight::route('POST /commandes', function () {
     }
 
     $lignesValides = [];
-    $db = Flight::db();
     foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
         $productId = (int) ($productIds[$index] ?? 0);
         $quantity = (int) ($quantities[$index] ?? 0);
@@ -776,6 +880,7 @@ Flight::route('POST /commandes', function () {
     if ($erreurs) {
         afficher('commandes/formulaire', [
             'commande' => ['customer_id' => $customerId],
+            'submissionKey' => $submissionKey,
             'lignes' => array_map(function ($index) use ($productIds, $quantities) {
                 return [
                     'product_id' => $productIds[$index] ?? '',
@@ -796,7 +901,10 @@ Flight::route('POST /commandes', function () {
     }
 
     try {
-        $db->beginTransaction();
+        if (!demarrerSoumission($db, $submissionKey, (int) $_SESSION['user']['id'])) {
+            redirigerSiSoumissionTraitee($db, $submissionKey);
+            return;
+        }
         $stmt = $db->prepare(
             'INSERT INTO orders (customer_id, user_id, status) VALUES (?, ?, ?)'
         );
@@ -819,7 +927,7 @@ Flight::route('POST /commandes', function () {
                 $ligne['unit_price'],
             ]);
         }
-        $db->commit();
+        terminerSoumission($db, $submissionKey, "/commandes/$orderId");
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
         messageFlash("Impossible de créer la commande.");
@@ -1128,6 +1236,7 @@ Flight::route('GET /clients/nouveau', function () {
     if (!exiger(ECRITURE)) return;
     afficher('clients/formulaire', [
         'client'  => ['name' => '', 'phone' => '', 'email' => ''],
+        'submissionKey' => nouvelleCleSoumission(),
         'erreurs' => [],
         'action'  => '/clients',
         'titreForm' => 'Nouveau client',
@@ -1136,11 +1245,20 @@ Flight::route('GET /clients/nouveau', function () {
 
 Flight::route('POST /clients', function () {
      if (!exiger(ECRITURE)) return;
-    [$donnees, $erreurs] = validerClient(Flight::request()->data->getData());
+    $post = Flight::request()->data->getData();
+    $db = Flight::db();
+    $submissionKey = cleSoumissionDepuis($post);
+    if (redirigerSiSoumissionTraitee($db, $submissionKey)) return;
+
+    [$donnees, $erreurs] = validerClient($post);
+    if ($submissionKey === '') {
+        $erreurs['_soumission'] = 'Formulaire invalide ou expiré. Rechargez la page avant de réessayer.';
+    }
 
     if ($erreurs) {
         afficher('clients/formulaire', [
             'client'  => $donnees,
+            'submissionKey' => $submissionKey,
             'erreurs' => $erreurs,
             'action'  => '/clients',
             'titreForm' => 'Nouveau client',
@@ -1148,11 +1266,22 @@ Flight::route('POST /clients', function () {
         return;
     }
 
-    $stmt = Flight::db()->prepare('INSERT INTO customers (name, phone, email) VALUES (?, ?, ?)');
-    $stmt->execute([$donnees['name'], $donnees['phone'], $donnees['email']]);
+    if (!demarrerSoumission($db, $submissionKey, (int) $_SESSION['user']['id'])) {
+        redirigerSiSoumissionTraitee($db, $submissionKey);
+        return;
+    }
+    try {
+        $stmt = $db->prepare('INSERT INTO customers (name, phone, email) VALUES (?, ?, ?)');
+        $stmt->execute([$donnees['name'], $donnees['phone'], $donnees['email']]);
+        $customerId = (int) $db->lastInsertId();
+        terminerSoumission($db, $submissionKey, '/clients/' . $customerId);
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $exception;
+    }
 
     messageFlash('Client créé avec succès.');
-    Flight::redirect('/clients/' . Flight::db()->lastInsertId());
+    Flight::redirect('/clients/' . $customerId);
 });
 
 // --- Modification ---
@@ -1216,18 +1345,29 @@ if (!trouverClient($id)) { Flight::notFound(); return; }
 
 // --- Inscription ---
 Flight::route('GET /inscription', function () {
-    afficher('auth/inscription', ['valeurs' => ['name' => '', 'email' => ''], 'erreurs' => []], 'Inscription');
+    afficher('auth/inscription', [
+        'valeurs' => ['name' => '', 'email' => ''],
+        'submissionKey' => nouvelleCleSoumission(),
+        'erreurs' => [],
+    ], 'Inscription');
 });
 
 Flight::route('POST /inscription', function () {
     if (!verifierJetonCsrf()) return;
     $post = Flight::request()->data->getData();
+    $db = Flight::db();
+    $submissionKey = cleSoumissionDepuis($post);
+    if (redirigerSiSoumissionTraitee($db, $submissionKey)) return;
+
     $nom = trim($post['name'] ?? '');
     $mail = trim($post['email'] ?? '');
     $mdp = $post['password'] ?? '';
     $confirm = $post['password_confirm'] ?? '';
     $erreurs = [];
 
+    if ($submissionKey === '') {
+        $erreurs['_soumission'] = 'Formulaire invalide ou expiré. Rechargez la page avant de réessayer.';
+    }
     if ($nom === '' || mb_strlen($nom) > 100) {
         $erreurs['name'] = 'Le nom est obligatoire (100 caractères maximum).';
     }
@@ -1247,15 +1387,30 @@ Flight::route('POST /inscription', function () {
     }
 
     if ($erreurs) {
-        afficher('auth/inscription', ['valeurs' => ['name' => $nom, 'email' => $mail], 'erreurs' => $erreurs], 'Inscription');
+        afficher('auth/inscription', [
+            'valeurs' => ['name' => $nom, 'email' => $mail],
+            'submissionKey' => $submissionKey,
+            'erreurs' => $erreurs,
+        ], 'Inscription');
         return;
     }
 
     // Le rôle n'est jamais choisi par la personne : tout nouveau compte est "utilisateur"
-    $stmt = Flight::db()->prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
-    $stmt->execute([$nom, $mail, password_hash($mdp, PASSWORD_DEFAULT), 'utilisateur']);
-    $stmtPreferences = Flight::db()->prepare('INSERT INTO user_preferences (user_id) VALUES (?)');
-    $stmtPreferences->execute([(int) Flight::db()->lastInsertId()]);
+    if (!demarrerSoumission($db, $submissionKey, null)) {
+        redirigerSiSoumissionTraitee($db, $submissionKey);
+        return;
+    }
+    try {
+        $stmt = $db->prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
+        $stmt->execute([$nom, $mail, password_hash($mdp, PASSWORD_DEFAULT), 'utilisateur']);
+        $userId = (int) $db->lastInsertId();
+        $stmtPreferences = $db->prepare('INSERT INTO user_preferences (user_id) VALUES (?)');
+        $stmtPreferences->execute([$userId]);
+        terminerSoumission($db, $submissionKey, '/connexion');
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $exception;
+    }
 
     messageFlash('Compte créé. Vous pouvez vous connecter.');
     Flight::redirect('/connexion');

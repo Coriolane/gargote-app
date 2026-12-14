@@ -3,6 +3,12 @@
 
 <form method="post" action="<?= e($action) ?>">
     <?= champCsrf() ?>
+    <?php if ($action === '/commandes'): ?>
+        <?= champSoumission($submissionKey ?? null) ?>
+    <?php endif; ?>
+    <?php if (isset($erreurs['_soumission'])): ?>
+        <p class="erreur" role="alert"><?= e($erreurs['_soumission']) ?></p>
+    <?php endif; ?>
     <p>
         <label for="customer_id">Client *</label><br>
         <select id="customer_id" name="customer_id" required<?php if (!$modifiable): ?> disabled<?php endif; ?>>
