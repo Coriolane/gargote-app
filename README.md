@@ -66,4 +66,5 @@ Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri
 - Changement de mot de passe avec vérification de l'ancien mot de passe
 - Le rôle reste protégé côté serveur et ne peut pas être modifié depuis le profil
 - Fil d'Ariane, retours de navigation, états vides explicites et messages accessibles
+- Charte visuelle documentée dans `docs/charte.md`
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

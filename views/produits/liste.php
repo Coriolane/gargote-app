@@ -22,6 +22,7 @@
 <?php if (!$produits): ?>
     <p class="vide">Aucun produit ne correspond aux critères. Modifiez la catégorie ou la recherche.</p>
 <?php else: ?>
+    <div class="table-wrapper">
     <table>
         <tr>
             <?php
@@ -42,6 +43,7 @@
             </tr>
         <?php endforeach; ?>
     </table>
+    </div>
 <?php endif; ?>
 
 <script>

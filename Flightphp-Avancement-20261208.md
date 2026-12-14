@@ -44,7 +44,7 @@
 | 6 | Tableau de bord | Terminé | 2026-12-14 |
 | 7 | Profil et paramètres | Terminé | 2026-12-14 |
 | 8 | Navigation et retours à l'utilisateur | Terminé | 2026-12-14 |
-| 9 | Design finalisé | À faire | … |
+| 9 | Design finalisé | En cours | … |
 | 10 | Jalon final et démonstration | À faire | … |
 
 ---
@@ -205,15 +205,15 @@ ORDER BY jour
 
 ## Étape 9 : Design finalisé
 
-- [ ] Charte d'une page (logo, couleur principale, couleur d'accent, ton des messages)
-- [ ] Composants cohérents (trois niveaux de boutons au maximum, champs et tableaux homogènes)
-- [ ] Contraste du texte vérifié avec un outil (valeur mesurée : …)
-- [ ] Affichage correct sur téléphone
+- [x] Charte d'une page (logo, couleur principale, couleur d'accent, ton des messages)
+- [x] Composants cohérents (trois niveaux de boutons au maximum, champs et tableaux homogènes)
+- [x] Contraste du texte vérifié avec un outil (valeur mesurée : blanc/principale 8,29:1 ; texte/fond 14,89:1 ; erreur/fond 6,85:1 ; succès/fond 5,76:1)
+- [x] Affichage correct sur téléphone
 - [ ] Parcours « prendre une commande » testé auprès d'au moins une personne extérieure au binôme
 
 **Remarques de la personne qui a testé et corrections apportées :**
 
-…
+Test extérieur restant à réaliser avant le rendu : une personne hors du binôme devra prendre une commande avec un compte utilisateur et laisser ses remarques. Les éléments responsive ont été préparés, mais la consigne demandée ne peut pas être cochée sans ce test réel.
 
 ---
 

@@ -12,6 +12,7 @@
 <?php if ($total === 0): ?>
     <p class="vide">Aucun client ne correspond aux critères. Modifiez la recherche ou effacez les filtres.</p>
 <?php else: ?>
+    <div class="table-wrapper">
     <table>
         <tr>
             <?php foreach (['name' => 'Nom', 'phone' => 'Téléphone', 'email' => 'E-mail'] as $cle => $label):
@@ -28,6 +29,7 @@
             </tr>
         <?php endforeach; ?>
     </table>
+    </div>
 
     <p class="pagination">
         <?php if ($page > 1): ?>

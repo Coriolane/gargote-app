@@ -22,6 +22,7 @@
 <?php if (!$commandes): ?>
     <p class="vide">Aucune commande ne correspond aux critères. Changez le statut, la date ou la recherche.</p>
 <?php else: ?>
+    <div class="table-wrapper">
     <table>
         <tr>
             <?php
@@ -55,6 +56,7 @@
             </tr>
         <?php endforeach; ?>
     </table>
+    </div>
 <?php endif; ?>
 
 <script>

@@ -5,25 +5,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($titre) ?> - Gargote</title>
     <style>
-        body { font-family: sans-serif; margin: 0; background: #faf7f2; color: #222; }
-            a { color: #5a2a12; }
-        nav { background: #7a3e1d; padding: 12px 24px; }
+        :root {
+            --principale: #7a3e1d;
+            --accent: #c78b5b;
+            --fond: #faf7f2;
+            --texte: #222222;
+            --erreur: #b00020;
+            --succes: #1e6b34;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: sans-serif; margin: 0; background: var(--fond); color: var(--texte); }
+        a { color: #5a2a12; }
+        nav { background: var(--principale); padding: 12px 24px; }
         nav a { color: #fff; text-decoration: none; margin-right: 16px; }
-        main { max-width: 800px; margin: 24px auto; padding: 0 16px; }
-            .fil-ariane { margin-bottom: 16px; color: #666; }
-            .fil-ariane a { color: #5a2a12; }
-            .fil-ariane span { margin: 0 6px; }
+        main { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+        .fil-ariane { background: transparent; padding: 0; margin-bottom: 16px; color: #666; }
+        .fil-ariane a { color: #5a2a12; }
+        .fil-ariane span { margin: 0 6px; }
         table { width: 100%; border-collapse: collapse; background: #fff; }
-        th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
+        th, td { padding: 10px 8px; border-bottom: 1px solid #ddd; text-align: left; }
+        .table-wrapper { overflow-x: auto; }
         .pagination a, .pagination span { margin-right: 8px; }
         .vide { padding: 24px; background: #fff; text-align: center; color: #666; }
-    .erreur { color: #b00020; font-size: 0.9em; }
-.succes { background: #e6f4ea; color: #1e6b34; padding: 10px; margin-bottom: 16px; }
-.danger { background: #b00020; color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
-input[type=text] { padding: 6px; width: 300px; max-width: 100%; }
- input[type=password] { padding: 6px; width: 300px; max-width: 100%; } 
-input[type=number], select { padding: 6px; width: 300px; max-width: 100%; }
- button { padding: 10px 14px; min-height: 44px; cursor: pointer; }
+        .erreur { color: var(--erreur); font-size: 0.9em; }
+        .succes { background: #e6f4ea; color: var(--succes); padding: 12px; margin-bottom: 16px; border-left: 4px solid var(--succes); }
+        .danger { background: var(--erreur); color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
+        input, select { padding: 10px; width: 300px; max-width: 100%; border: 1px solid #777; border-radius: 4px; }
+        button, .bouton-secondaire { padding: 10px 14px; min-height: 44px; cursor: pointer; border: 1px solid var(--principale); border-radius: 4px; }
+        button { background: var(--principale); color: #fff; }
+        .bouton-secondaire { background: #fff; color: var(--principale); }
+        @media (max-width: 700px) {
+            nav { padding: 10px 12px; }
+            nav a { display: inline-block; margin: 6px 10px 6px 0; }
+            main { margin: 12px auto; padding: 0 10px; }
+            table { min-width: 560px; }
+            input, select { width: 100%; }
+            form p { margin-bottom: 16px; }
+        }
  </style>
 </head>
 <body>
