@@ -44,5 +44,5 @@ Puis ouvrir http://localhost:8000
 
 ## État d'avancement
 
-Niveau 1 en cours : inscription, connexion, rôles, gestion des clients.
-Voir `Flightphp-Avancement-20260712.md` pour le détail.
+Niveau 2 en cours : gestion des produits et catégories.
+Voir `Flightphp-Avancement-20261208.md` pour le suivi.

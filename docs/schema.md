@@ -31,6 +31,7 @@ erDiagram
         INTEGER id PK
         TEXT name
         INTEGER price
+        INTEGER stock
         INTEGER category_id FK
     }
     ORDERS {

@@ -8,17 +8,17 @@ INSERT INTO customers (name, phone, email) VALUES
 INSERT INTO categories (name) VALUES
     ('Plat'), ('Soupe'), ('Boisson');
 
-INSERT INTO products (name, price, category_id) VALUES
-    ('Vary amin''anana',        2000, 1),
-    ('Ravitoto sy henakisoa',   8000, 1),
-    ('Akoho sy voanio',         9000, 1),
-    ('Romazava',                7000, 1),
-    ('Henakisoa sy tsaramaso',  8000, 1),
-    ('Soupe chinoise',          6000, 2),
-    ('Mi sao',                  6500, 2),
-    ('Ranon''ampango',           500, 3),
-    ('Jus de fruit',            2500, 3),
-    ('Café',                    1000, 3);
+INSERT INTO products (name, price, stock, category_id) VALUES
+    ('Vary amin''anana',        2000, 20, 1),
+    ('Ravitoto sy henakisoa',   8000, 12, 1),
+    ('Akoho sy voanio',         9000, 8, 1),
+    ('Romazava',                7000, 15, 1),
+    ('Henakisoa sy tsaramaso',  8000, 10, 1),
+    ('Soupe chinoise',          6000, 18, 2),
+    ('Mi sao',                  6500, 14, 2),
+    ('Ranon''ampango',           500, 30, 3),
+    ('Jus de fruit',            2500, 25, 3),
+    ('Café',                    1000, 40, 3);
 
 -- Commandes saisies par l'utilisateur n°3 (créé dans init.php)
 INSERT INTO orders (customer_id, user_id, status, created_at) VALUES

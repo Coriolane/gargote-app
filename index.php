@@ -6,6 +6,7 @@ session_start();
 const LECTURE     = ['utilisateur', 'gestionnaire', 'administrateur'];
 const ECRITURE    = ['utilisateur', 'gestionnaire'];
 const SUPPRESSION = ['gestionnaire'];
+const PRODUIT_ECRITURE = ['gestionnaire'];
 // Dossier des vues
 Flight::set('flight.views.path', __DIR__ . '/views');
 
@@ -60,6 +61,47 @@ function validerClient(array $post): array
     ];
 }
 
+// Valide les champs d'un produit. Retourne [données nettoyées, erreurs].
+function validerProduit(array $post): array
+{
+    $nom = trim($post['name'] ?? '');
+    $prixTexte = trim($post['price'] ?? '');
+    $stockTexte = trim($post['stock'] ?? '');
+    $categorie = (int) ($post['category_id'] ?? 0);
+    $erreurs = [];
+
+    if ($nom === '') {
+        $erreurs['name'] = 'Le nom est obligatoire.';
+    } elseif (mb_strlen($nom) > 100) {
+        $erreurs['name'] = 'Le nom ne doit pas dépasser 100 caractères.';
+    }
+    if ($prixTexte === '' || filter_var($prixTexte, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+        $erreurs['price'] = 'Le prix doit être un entier positif ou nul.';
+    }
+    if ($stockTexte === '' || filter_var($stockTexte, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+        $erreurs['stock'] = 'Le stock doit être un entier positif ou nul.';
+    }
+    if ($categorie < 1) {
+        $erreurs['category_id'] = 'Choisissez une catégorie.';
+    } else {
+        $stmt = Flight::db()->prepare('SELECT 1 FROM categories WHERE id = ?');
+        $stmt->execute([$categorie]);
+        if (!$stmt->fetch()) {
+            $erreurs['category_id'] = 'La catégorie choisie est invalide.';
+        }
+    }
+
+    return [
+        [
+            'name' => $nom,
+            'price' => (int) $prixTexte,
+            'stock' => (int) $stockTexte,
+            'category_id' => $categorie,
+        ],
+        $erreurs,
+    ];
+}
+
 function messageFlash(string $texte): void
 {
     $_SESSION['flash'] = $texte;
@@ -101,6 +143,136 @@ Flight::map('notFound', function () {
 // Accueil : redirige vers la liste des clients
 Flight::route('GET /', function () {
     Flight::redirect('/clients');
+});
+
+// Liste des produits avec leur catégorie
+Flight::route('GET /produits', function () {
+    if (!exiger(LECTURE)) return;
+
+    $stmt = Flight::db()->query(
+        'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
+         FROM products p
+         JOIN categories c ON c.id = p.category_id
+         ORDER BY p.name'
+    );
+
+    afficher('produits/liste', [
+        'produits' => $stmt->fetchAll(),
+    ], 'Produits');
+});
+
+// Détail d'un produit
+Flight::route('GET /produits/@id:[0-9]+', function ($id) {
+    if (!exiger(LECTURE)) return;
+
+    $stmt = Flight::db()->prepare(
+        'SELECT p.*, c.name AS category_name
+         FROM products p
+         JOIN categories c ON c.id = p.category_id
+         WHERE p.id = ?'
+    );
+    $stmt->execute([$id]);
+    $produit = $stmt->fetch();
+
+    if (!$produit) {
+        Flight::notFound();
+        return;
+    }
+
+    afficher('produits/detail', ['produit' => $produit], $produit['name']);
+});
+
+// Formulaire de création d'un produit
+Flight::route('GET /produits/nouveau', function () {
+    if (!exiger(PRODUIT_ECRITURE)) return;
+
+    afficher('produits/formulaire', [
+        'produit' => ['name' => '', 'price' => '', 'stock' => '', 'category_id' => ''],
+        'categories' => Flight::db()->query('SELECT * FROM categories ORDER BY name')->fetchAll(),
+        'erreurs' => [],
+        'action' => '/produits',
+        'titreForm' => 'Nouveau produit',
+    ], 'Nouveau produit');
+});
+
+Flight::route('POST /produits', function () {
+    if (!exiger(PRODUIT_ECRITURE)) return;
+
+    [$donnees, $erreurs] = validerProduit(Flight::request()->data->getData());
+    $categories = Flight::db()->query('SELECT * FROM categories ORDER BY name')->fetchAll();
+
+    if ($erreurs) {
+        afficher('produits/formulaire', [
+            'produit' => $donnees,
+            'categories' => $categories,
+            'erreurs' => $erreurs,
+            'action' => '/produits',
+            'titreForm' => 'Nouveau produit',
+        ], 'Nouveau produit');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare(
+        'INSERT INTO products (name, price, stock, category_id) VALUES (?, ?, ?, ?)'
+    );
+    $stmt->execute([$donnees['name'], $donnees['price'], $donnees['stock'], $donnees['category_id']]);
+
+    messageFlash('Produit créé avec succès.');
+    Flight::redirect('/produits/' . Flight::db()->lastInsertId());
+});
+
+// Modification d'un produit
+Flight::route('GET /produits/@id:[0-9]+/modifier', function ($id) {
+    if (!exiger(PRODUIT_ECRITURE)) return;
+
+    $stmt = Flight::db()->prepare('SELECT * FROM products WHERE id = ?');
+    $stmt->execute([$id]);
+    $produit = $stmt->fetch();
+    if (!$produit) {
+        Flight::notFound();
+        return;
+    }
+
+    afficher('produits/formulaire', [
+        'produit' => $produit,
+        'categories' => Flight::db()->query('SELECT * FROM categories ORDER BY name')->fetchAll(),
+        'erreurs' => [],
+        'action' => "/produits/$id/modifier",
+        'titreForm' => 'Modifier le produit',
+    ], 'Modifier le produit');
+});
+
+Flight::route('POST /produits/@id:[0-9]+/modifier', function ($id) {
+    if (!exiger(PRODUIT_ECRITURE)) return;
+
+    $stmt = Flight::db()->prepare('SELECT * FROM products WHERE id = ?');
+    $stmt->execute([$id]);
+    if (!$stmt->fetch()) {
+        Flight::notFound();
+        return;
+    }
+
+    [$donnees, $erreurs] = validerProduit(Flight::request()->data->getData());
+    $categories = Flight::db()->query('SELECT * FROM categories ORDER BY name')->fetchAll();
+
+    if ($erreurs) {
+        afficher('produits/formulaire', [
+            'produit' => $donnees,
+            'categories' => $categories,
+            'erreurs' => $erreurs,
+            'action' => "/produits/$id/modifier",
+            'titreForm' => 'Modifier le produit',
+        ], 'Modifier le produit');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare(
+        'UPDATE products SET name = ?, price = ?, stock = ?, category_id = ? WHERE id = ?'
+    );
+    $stmt->execute([$donnees['name'], $donnees['price'], $donnees['stock'], $donnees['category_id'], $id]);
+
+    messageFlash('Produit modifié avec succès.');
+    Flight::redirect("/produits/$id");
 });
 
 // Liste des clients avec pagination côté serveur

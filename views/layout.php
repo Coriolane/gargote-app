@@ -18,6 +18,7 @@
 .danger { background: #b00020; color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
 input[type=text] { padding: 6px; width: 300px; max-width: 100%; }
  input[type=password] { padding: 6px; width: 300px; max-width: 100%; } 
+input[type=number], select { padding: 6px; width: 300px; max-width: 100%; }
  button { padding: 10px 14px; min-height: 44px; cursor: pointer; }
  </style>
 </head>
@@ -25,6 +26,7 @@ input[type=text] { padding: 6px; width: 300px; max-width: 100%; }
     <nav>
     <?php if ($utilisateur): ?>
         <a href="/clients">Clients</a>
+        <a href="/produits">Produits</a>
         <span style="color:#fff; margin-right:16px;">
             <?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)
         </span>

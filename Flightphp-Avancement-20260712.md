@@ -9,8 +9,8 @@
 |---|---|
 | Membre 1 (nom, prénom) | Coriolane |
 | ETU 1 (numéro étudiant du membre 1) | ETU003392 |
-| Membre 2 (nom, prénom) | … |
-| ETU 2 (numéro étudiant du membre 2) | … |
+| Membre 2 (nom, prénom) | N/A (travail en solo) |
+| ETU 2 (numéro étudiant du membre 2) | N/A (travail en solo) |
 | Contexte choisi (gargote, papeterie, autre) | gargote |
 | Nom du projet | gargote-app |
 | Adresse du dépôt Git | https://github.com/Coriolane/gargote-app |
@@ -23,15 +23,15 @@
 
 | # | Étape | Statut | Date de fin |
 |---|---|---|---|
-| 1 | Organisation du binôme | À faire | … |
-| 2 | Environnement installé | À faire | … |
-| 3 | Premier « Hello » avec Flight | À faire | … |
-| 4 | Cahier des charges lu et note de recherche commencée | À faire | … |
-| 5 | Modèle de données et base SQLite | À faire | … |
-| 6 | Première entité de bout en bout (clients) | À faire | … |
-| 7 | Authentification et rôles | À faire | … |
-| 8 | Maquettes et retours visuels | À faire | … |
-| 9 | Jalon de fin de séance | À faire | … |
+| 1 | Organisation du binôme | Terminé | 2026-12-07 |
+| 2 | Environnement installé | Terminé | 2026-12-08 |
+| 3 | Premier « Hello » avec Flight | Terminé | 2026-12-08 |
+| 4 | Cahier des charges lu et note de recherche commencée | Terminé | 2026-12-08 |
+| 5 | Modèle de données et base SQLite | Terminé | 2026-12-08 |
+| 6 | Première entité de bout en bout (clients) | Terminé | 2026-12-08 |
+| 7 | Authentification et rôles | Terminé | 2026-12-08 |
+| 8 | Maquettes et retours visuels | Terminé | 2026-12-08 |
+| 9 | Jalon de fin de séance | Terminé | 2026-12-08 |
 
 ---
 
@@ -42,9 +42,9 @@
 - [X] `.gitignore` en place (au minimum `vendor/`)
 - [X] Règles de travail écrites (branches, messages de commit)
 
-**Répartition du travail pour cette étape :** …
+**Répartition du travail pour cette étape :** Travail en solo : création du dépôt, `.gitignore`, règles de travail. Règles : travail sur `main`, un commit par fonctionnalité terminée, messages de commit en français, push à la fin de chaque séance.
 
-**Difficultés rencontrées :** …
+**Difficultés rencontrées :** Identité Git non configurée au premier commit (corrigé avec `git config`).
 
 ---
 
@@ -77,7 +77,7 @@ La fonction produit la réponse qui est renvoyée au navigateur.
 
 - [X] Cahier des charges lu par les deux membres
 - [X] Rôles et droits de chaque rôle définis (tableau ci-dessous)
-- [ ] Réponses aux pistes de recherche commencées
+- [X] Réponses aux pistes de recherche commencées
 
 **Droits par rôle :**
 
@@ -127,11 +127,11 @@ Six entités : `users`, `customers`, `categories`, `products`, `orders`, `order_
 - **Mot de passe :** stocké uniquement sous forme de hash (`password_hash`), jamais en clair.
 - **Prix en entiers :** l'ariary n'a pas de centimes, donc `INTEGER` évite les erreurs d'arrondi des nombres décimaux.
 - **Prix unitaire copié :** `order_lines.unit_price` copie le prix du produit au moment de la commande, pour que les anciennes commandes restent justes si le prix change (principe vu dans le jeu de données fourni en cours).
-- **Suppression :** pas de suppression logique pour l'instant. Un client ayant des commandes ne peut pas être supprimé (clé étrangère sans cascade), ce qui protège l'historique. Seule la suppression d'une commande supprime ses lignes (`ON DELETE CASCADE`). Point ouvert : une corbeille (suppression logique) pourrait être ajoutée au niveau 3.
+- **Suppression :** pas de suppression logique pour l'instant. Un client ayant des commandes ne peut pas être supprimé (clé étrangère sans cascade), ce qui protège l'historique. Seule la suppression d'une commande supprime ses lignes (`ON DELETE CASCADE`).
 - **Base reconstruite par script :** `php database/init.php` supprime et recrée `gargote.sqlite` à partir de `schema.sql` et `seed.sql`, et crée trois comptes de démonstration (mots de passe hachés par PHP). Le fichier `.sqlite` n'est pas versionné (`.gitignore`).
 - **Jeu de données :** inspiré du fichier fourni en cours (PostgreSQL), adapté à SQLite et complété avec des clients et des utilisateurs.
 
-**Difficultés rencontrées :**Erreur `PDO::exec(): Argument #1 cannot be empty` : `seed.sql` était vide, donc `init.php` essayait d'exécuter une requête vide. Corrigé en ignorant le fichier seed s'il est vide. Le jeu de données fourni était en PostgreSQL (`SERIAL`, `now()`), il a fallu l'adapter à la syntaxe SQLite.
+**Difficultés rencontrées :** Erreur `PDO::exec(): Argument #1 cannot be empty` : `seed.sql` était vide, donc `init.php` essayait d'exécuter une requête vide. Corrigé en ignorant le fichier seed s'il est vide. Le jeu de données fourni était en PostgreSQL (`SERIAL`, `now()`), il a fallu l'adapter à la syntaxe SQLite.
 
 ---
 
@@ -141,14 +141,12 @@ Six entités : `users`, `customers`, `categories`, `products`, `orders`, `order_
 |---|---|---|---|
 | Liste | [X] | 2026-12-08 | ETU003392 |
 | Pagination | [X] | 2026-12-08 | ETU003392 |
-| Détail | [ X] | 2026-12-08 | ETU003392 |
+| Détail | [X] | 2026-12-08 | ETU003392 |
 | Page 404 pour un identifiant inexistant | [X] | 2026-12-08 | ETU003392 |
 | Formulaire de création avec validation côté serveur | [X] | 2026-12-08 | ETU003392 |
 | Modification | [x] | 2026-12-08 | ETU003392 |
 | Suppression avec confirmation | [X] | 2026-12-08 | ETU003392 |
 
-**Choix techniques justifiés (organisation du code, gestion des erreurs, validation) :**
-Une vue par écran dans `views/`, avec une page commune (`layout.php`). Toutes les requêtes utilisent des requêtes préparées. La pagination est faite coté serveur avec `LIMIT` et `OFFSET`, et le numéro de page est borné. Les sorties sont échappées avec `htmlspecialchars` (fonction `e()`) pour éviter l'injection de HTML. L'identifiant dans l'adresse est limité aux nombres par la route, et un identifiant absent en base renvoie un 404. Les commandes d'un client sont chargés en une seule requête avec jointure, pour éviter le probleme N+1.
 **Choix techniques justifiés (organisation du code, gestion des erreurs, validation) :**
 
 - **Organisation :** une vue par écran dans `views/`, avec une page commune (`layout.php`). Les routes sont dans `index.php`, et les fonctions utilitaires (`e()`, `afficher()`, `validerClient()`) évitent de répéter du code.
@@ -160,11 +158,12 @@ Une vue par écran dans `views/`, avec une page commune (`layout.php`). Toutes l
 - **Double envoi :** après chaque écriture réussie, redirection (Post/Redirect/Get), donc un rafraîchissement ne renvoie pas le formulaire.
 - **Suppression :** en deux temps (page de confirmation, puis requête POST), car une suppression ne doit jamais se faire par un simple lien.
 - **Messages de succès :** stockés en session le temps d'une redirection (message « flash »).
-- **Point ouvert :** les pages ne sont pas encore protégées par rôle (étape 7), et il n'y a pas encore de protection CSRF sur les formulaires.
+- **Point ouvert :** pas de protection CSRF sur les formulaires.
 
 ---
 
 ## Étape 7 : Authentification et rôles
+
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
 | Inscription | [x] | 2026-12-08 | ETU003392 |
@@ -188,6 +187,7 @@ Connecté en `utilisateur` (serveur), j'ai tapé à la main l'adresse `/clients/
 - [x] Indicateur de chargement ou retour après une action
 
 **Décisions de design prises (couleurs, polices, composants) :** Palette marron (`#7a3e1d`) sur fond crème (`#faf7f2`) pour rappeler l'univers d'une gargote ; rouge `#b00020` pour les erreurs et vert pour les succès. Police sans-serif du système. Composants réutilisés partout : barre de navigation, tableau, formulaire, bandeau de message. Boutons d'au moins 44 px de haut (WCAG 2.2 : 24 px minimum, 44 px renforcé). Contrastes à vérifier avec un outil avant de citer un ratio.
+
 ---
 
 ## Étape 9 : Jalon de fin de séance
@@ -212,10 +212,10 @@ Une ligne par séance de travail.
 | 2026-12-08 (étape 3) | ≈2h | FlightPHP installé, première route, `index.php` | Cahier des charges, droits, recherche | Aucun |
 | 2026-12-08 (étape 4) | ≈ 1 h | Tableau des droits par rôle, première piste de recherche | Autres pistes de recherche (au fil du projet) | Aucun |
 | 2026-12-08 (étape 5) | ≈ 4 h | Schéma SQL (6 tables), `init.php`, `seed.sql`, base créée par script, connexion PDO, schéma Mermaid | Aucun | `seed.sql` vide qui faisait échouer `init.php` |
-| 2026-12-08 (étape 6) | ≈ 1 h | Liste paginée, détail, page 404, code de création, modification et suppression | Tester création, modification et suppression | Aucun |
-| 2026-12-08 (étape 7) | ≈ 1 h | Inscription, connexion, déconnexion, protection par rôle, test 403 | Tests de l'étape 6, profil et mot de passe | Aucun |
+| 2026-12-08 (étape 6) | ≈ 1 h | Liste paginée, détail, page 404, création, modification et suppression, avec tests | Aucun | Aucun |
+| 2026-12-08 (étape 7) | ≈ 1 h | Inscription, connexion, déconnexion, protection par rôle, test 403 | Aucun | Aucun |
 | 2026-12-08 (étape 8) | ≈ 2 h 30 | Maquettes, bouton « Envoi en cours », messages de succès et d'erreur, pistes de recherche ajoutées | Vérifier l'état « liste vide » | Aucun |
-| 2026-12-08 (étape 9) | ≈ 25 min | README, comptes de démonstration, adresse du dernier commit | Tests de l'étape 6, niveau 2 (produits, commandes, filtres, tableau de bord), note de recherche | Aucun |
+| 2026-12-08 (étape 9) | ≈ 25 min | README, comptes de démonstration, adresse du dernier commit | Compléter la note de recherche | Aucun |
 
 ---
 
@@ -236,4 +236,4 @@ Une ligne par séance de travail.
 
 **Notions apprises sur les fondamentaux du web (routes, données envoyées, accès à la base) :** Une route associe une méthode HTTP et une adresse à une fonction (`GET` pour lire, `POST` pour envoyer un formulaire). Les données d'un formulaire arrivent côté serveur et doivent être validées là, car la validation HTML se contourne. On accède à la base avec PDO et des requêtes préparées pour éviter l'injection SQL, et on échappe les sorties avec `htmlspecialchars`. Après un `POST` réussi, on redirige (Post/Redirect/Get) pour éviter le double envoi. Une session PHP garde l'utilisateur connecté, et masquer un bouton ne protège pas : il faut contrôler les droits dans chaque route.
 
-**Points à reprendre avec l'enseignant :** 
+**Points à reprendre avec l'enseignant :** Pas encore de protection CSRF sur les formulaires ni de limite de tentatives de connexion.
