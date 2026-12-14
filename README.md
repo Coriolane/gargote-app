@@ -62,4 +62,7 @@ Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri
 - Commandes du jour, commandes en attente et chiffre d'affaires livré
 - Périodes jour, 7 jours, 30 jours et mois
 - Graphique d'évolution du chiffre d'affaires sans bibliothèque externe
+- Profil utilisateur pour modifier le nom et l'e-mail
+- Changement de mot de passe avec vérification de l'ancien mot de passe
+- Le rôle reste protégé côté serveur et ne peut pas être modifié depuis le profil
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

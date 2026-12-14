@@ -1199,4 +1199,121 @@ Flight::route('POST /deconnexion', function () {
     Flight::redirect('/connexion');
 });
 
+// Profil : nom et e-mail de l'utilisateur connecté
+Flight::route('GET /profil', function () {
+    if (!exiger(LECTURE)) return;
+
+    $stmt = Flight::db()->prepare(
+        'SELECT id, name, email, role FROM users WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([(int) $_SESSION['user']['id']]);
+    $profil = $stmt->fetch();
+    if (!$profil) {
+        Flight::notFound();
+        return;
+    }
+
+    afficher('profil/index', [
+        'profil' => $profil,
+        'erreurs' => [],
+    ], 'Mon profil');
+});
+
+Flight::route('POST /profil', function () {
+    if (!exiger(LECTURE)) return;
+
+    $post = Flight::request()->data->getData();
+    $nom = trim($post['name'] ?? '');
+    $email = trim($post['email'] ?? '');
+    $erreurs = [];
+
+    if ($nom === '' || mb_strlen($nom) > 100) {
+        $erreurs['name'] = 'Le nom est obligatoire (100 caractères maximum).';
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $erreurs['email'] = 'Adresse e-mail invalide.';
+    } else {
+        $stmt = Flight::db()->prepare(
+            'SELECT 1 FROM users WHERE email = ? AND id != ? AND deleted_at IS NULL'
+        );
+        $stmt->execute([$email, (int) $_SESSION['user']['id']]);
+        if ($stmt->fetch()) {
+            $erreurs['email'] = 'Cette adresse e-mail est déjà utilisée.';
+        }
+    }
+
+    $profil = [
+        'id' => (int) $_SESSION['user']['id'],
+        'name' => $nom,
+        'email' => $email,
+        'role' => $_SESSION['user']['role'],
+    ];
+    if ($erreurs) {
+        afficher('profil/index', [
+            'profil' => $profil,
+            'erreurs' => $erreurs,
+        ], 'Mon profil');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare(
+        'UPDATE users SET name = ?, email = ? WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([$nom, $email, (int) $_SESSION['user']['id']]);
+
+    $_SESSION['user']['name'] = $nom;
+    $_SESSION['user']['email'] = $email;
+    messageFlash('Profil mis à jour.');
+    Flight::redirect('/profil');
+});
+
+// Changement de mot de passe avec ancien mot de passe obligatoire
+Flight::route('GET /profil/mot-de-passe', function () {
+    if (!exiger(LECTURE)) return;
+    afficher('profil/mot-de-passe', ['erreurs' => []], 'Changer mon mot de passe');
+});
+
+Flight::route('POST /profil/mot-de-passe', function () {
+    if (!exiger(LECTURE)) return;
+
+    $post = Flight::request()->data->getData();
+    $ancien = $post['old_password'] ?? '';
+    $nouveau = $post['password'] ?? '';
+    $confirmation = $post['password_confirm'] ?? '';
+    $erreurs = [];
+
+    $stmt = Flight::db()->prepare(
+        'SELECT password_hash FROM users WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([(int) $_SESSION['user']['id']]);
+    $compte = $stmt->fetch();
+
+    if (!$compte || !password_verify($ancien, $compte['password_hash'])) {
+        $erreurs['old_password'] = 'Ancien mot de passe incorrect.';
+    }
+    if (strlen($nouveau) < 8) {
+        $erreurs['password'] = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+    }
+    if ($nouveau !== $confirmation) {
+        $erreurs['password_confirm'] = 'Les deux mots de passe ne sont pas identiques.';
+    }
+    if ($ancien !== '' && password_verify($ancien, $compte['password_hash'] ?? '')
+        && $nouveau !== '' && $nouveau === $ancien) {
+        $erreurs['password'] = 'Le nouveau mot de passe doit être différent de l’ancien.';
+    }
+
+    if ($erreurs) {
+        afficher('profil/mot-de-passe', ['erreurs' => $erreurs], 'Changer mon mot de passe');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare(
+        'UPDATE users SET password_hash = ? WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([password_hash($nouveau, PASSWORD_DEFAULT), (int) $_SESSION['user']['id']]);
+
+    messageFlash('Mot de passe modifié.');
+    Flight::redirect('/profil');
+});
+
 Flight::start();

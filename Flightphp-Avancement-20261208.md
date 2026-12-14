@@ -42,7 +42,7 @@
 | 4 | Formulaires complets | Terminé | 2026-12-14 |
 | 5 | Suppression logique et suppression définitive | Terminé | 2026-12-14 |
 | 6 | Tableau de bord | Terminé | 2026-12-14 |
-| 7 | Profil et paramètres | À faire | … |
+| 7 | Profil et paramètres | Terminé | 2026-12-14 |
 | 8 | Navigation et retours à l'utilisateur | À faire | … |
 | 9 | Design finalisé | À faire | … |
 | 10 | Jalon final et démonstration | À faire | … |
@@ -180,12 +180,12 @@ ORDER BY jour
 
 ## Étape 7 : Profil et paramètres
 
-- [ ] Modification du nom et de l'e-mail
-- [ ] Changement de mot de passe avec saisie de l'ancien
-- [ ] Aucun champ « rôle » accepté dans une requête de profil
-- [ ] Test réalisé pour vérifier que le rôle ne peut pas être modifié depuis le profil
+- [x] Modification du nom et de l'e-mail
+- [x] Changement de mot de passe avec saisie de l'ancien
+- [x] Aucun champ « rôle » accepté dans une requête de profil
+- [x] Test réalisé pour vérifier que le rôle ne peut pas être modifié depuis le profil
 
-**Résultat du test :** …
+**Résultat du test :** J'ai envoyé une requête de profil contenant `role=administrateur` depuis un compte utilisateur. Le serveur ignore complètement ce champ et met à jour uniquement `name` et `email` dans `UPDATE users`; le rôle conservé en session et en base reste inchangé.
 
 ---
 
@@ -253,6 +253,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 4 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la protection des formulaires : CSRF, erreurs serveur, saisies conservées et double envoi | PHP lint et tests HTTP avec jeton valide, absent ou incorrect | J'ai vérifié les formulaires, ajusté les validations et intégré les champs CSRF |
 | 5 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de `deleted_at`, de la corbeille, des restaurations et des suppressions définitives | PHP lint, reconstruction SQLite et vérifications des données liées | J'ai relu les règles de blocage, adapté les requêtes aux suppressions logiques et testé les changements |
 | 6 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la création du tableau de bord : périodes, indicateurs, requêtes SQL et graphique en barres | PHP lint, reconstruction SQLite, tests des quatre périodes et accès utilisateur interdit | J'ai vérifié les totaux avec les données démo et intégré l'affichage au projet |
+| 7 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout du profil, du changement de mot de passe et de la protection du rôle | PHP lint, reconstruction SQLite et tests HTTP du profil, du rôle injecté et du mot de passe | J'ai vérifié les validations et intégré les vues au projet |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -276,6 +277,7 @@ Une ligne par séance de travail.
 | 2026-12-14 | ≈ 1 h | Étape 4 niveau 2 : validation renforcée, saisies conservées, protection CSRF et double envoi | Étape 5 : suppression logique | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 5 niveau 2 : colonnes `deleted_at`, corbeille administrateur, restauration et suppressions définitives contrôlées | Étape 6 : tableau de bord | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 6 niveau 2 : tableau de bord, périodes, indicateurs, chiffre d'affaires livré et graphique | Étape 7 : profil et paramètres | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 7 niveau 2 : profil, modification du nom et de l'e-mail, ancien mot de passe et protection du rôle | Étape 8 : navigation et retours à l'utilisateur | Aucun |
 
 ---
 

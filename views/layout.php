@@ -35,7 +35,7 @@ input[type=number], select { padding: 6px; width: 300px; max-width: 100%; }
             <a href="/corbeille">Corbeille</a>
         <?php endif; ?>
         <span style="color:#fff; margin-right:16px;">
-            <?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)
+            <a href="/profil"><?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)</a>
         </span>
         <form method="post" action="/deconnexion" style="display:inline;">
             <?= champCsrf() ?>
