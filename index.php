@@ -202,6 +202,89 @@ Flight::map('notFound', function () {
     afficher('erreurs/404', [], 'Page introuvable');
 });
 
+// Tableau de bord réservé au gestionnaire et à l'administrateur
+Flight::route('GET /tableau-de-bord', function () {
+    if (!exiger(['gestionnaire', 'administrateur'])) return;
+
+    $periode = (string) (Flight::request()->query['periode'] ?? 'jour');
+    if (!in_array($periode, ['jour', '7jours', '30jours', 'mois'], true)) {
+        $periode = 'jour';
+    }
+
+    $db = Flight::db();
+    $aujourdhui = date('Y-m-d');
+    if ($periode === '7jours') {
+        $debut = date('Y-m-d', strtotime('-6 days'));
+    } elseif ($periode === '30jours') {
+        $debut = date('Y-m-d', strtotime('-29 days'));
+    } elseif ($periode === 'mois') {
+        $debut = date('Y-m-01');
+    } else {
+        $debut = $aujourdhui;
+    }
+
+    $stmt = $db->prepare(
+        'SELECT COUNT(*) FROM orders
+         WHERE deleted_at IS NULL
+           AND date(created_at) BETWEEN date(?) AND date(?)'
+    );
+    $stmt->execute([$debut, $aujourdhui]);
+    $commandesPeriode = (int) $stmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        'SELECT COUNT(*) FROM orders
+         WHERE deleted_at IS NULL
+           AND status IN ("draft", "validated")
+           AND date(created_at) BETWEEN date(?) AND date(?)'
+    );
+    $stmt->execute([$debut, $aujourdhui]);
+    $commandesEnAttente = (int) $stmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        'SELECT COALESCE(SUM(l.quantity * l.unit_price), 0)
+         FROM orders o
+         JOIN order_lines l ON l.order_id = o.id
+         WHERE o.deleted_at IS NULL
+           AND o.status = "delivered"
+           AND date(o.created_at) BETWEEN date(?) AND date(?)'
+    );
+    $stmt->execute([$debut, $aujourdhui]);
+    $chiffreAffaires = (int) $stmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        'SELECT COUNT(*) FROM orders
+         WHERE deleted_at IS NULL
+           AND date(created_at) = date(?)'
+    );
+    $stmt->execute([$aujourdhui]);
+    $commandesDuJour = (int) $stmt->fetchColumn();
+
+    $stmt = $db->prepare(
+        'SELECT date(o.created_at) AS jour,
+                COALESCE(SUM(l.quantity * l.unit_price), 0) AS total
+         FROM orders o
+         JOIN order_lines l ON l.order_id = o.id
+         WHERE o.deleted_at IS NULL
+           AND o.status = "delivered"
+           AND date(o.created_at) BETWEEN date(?) AND date(?)
+         GROUP BY date(o.created_at)
+         ORDER BY jour'
+    );
+    $stmt->execute([$debut, $aujourdhui]);
+    $evolution = $stmt->fetchAll();
+
+    afficher('tableau-de-bord/index', [
+        'periode' => $periode,
+        'debut' => $debut,
+        'fin' => $aujourdhui,
+        'commandesPeriode' => $commandesPeriode,
+        'commandesDuJour' => $commandesDuJour,
+        'commandesEnAttente' => $commandesEnAttente,
+        'chiffreAffaires' => $chiffreAffaires,
+        'evolution' => $evolution,
+    ], 'Tableau de bord');
+});
+
 // Corbeille réservée à l'administrateur
 Flight::route('GET /corbeille', function () {
     if (!exiger(['administrateur'])) return;

@@ -41,7 +41,7 @@
 | 3 | Tri, recherche et filtres | Terminé | 2026-12-14 |
 | 4 | Formulaires complets | Terminé | 2026-12-14 |
 | 5 | Suppression logique et suppression définitive | Terminé | 2026-12-14 |
-| 6 | Tableau de bord | À faire | … |
+| 6 | Tableau de bord | Terminé | 2026-12-14 |
 | 7 | Profil et paramètres | À faire | … |
 | 8 | Navigation et retours à l'utilisateur | À faire | … |
 | 9 | Design finalisé | À faire | … |
@@ -153,19 +153,27 @@ Données liées : un client ou un produit supprimé logiquement reste affiché d
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Commandes du jour | [ ] | … | … |
-| Chiffre d'affaires | [ ] | … | … |
-| Commandes en attente | [ ] | … | … |
-| Choix de la période | [ ] | … | … |
-| Graphique d'évolution adapté à la donnée | [ ] | … | … |
-| Totaux identiques à ceux des listes | [ ] | … | … |
+| Commandes du jour | [x] | 2026-12-14 | ETU003392 |
+| Chiffre d'affaires | [x] | 2026-12-14 | ETU003392 |
+| Commandes en attente | [x] | 2026-12-14 | ETU003392 |
+| Choix de la période | [x] | 2026-12-14 | ETU003392 |
+| Graphique d'évolution adapté à la donnée | [x] | 2026-12-14 | ETU003392 |
+| Totaux identiques à ceux des listes | [x] | 2026-12-14 | ETU003392 |
 
-**Type de graphique choisi et justification :** …
+**Type de graphique choisi et justification :** un graphique en barres horizontales construit en HTML/CSS, sans bibliothèque externe. Il montre clairement l'évolution du chiffre d'affaires livré jour par jour et reste accessible sur téléphone.
 
 **Requête SQL principale du tableau de bord (à coller) :**
 
 ```sql
-…
+SELECT date(o.created_at) AS jour,
+       COALESCE(SUM(l.quantity * l.unit_price), 0) AS total
+FROM orders o
+JOIN order_lines l ON l.order_id = o.id
+WHERE o.deleted_at IS NULL
+  AND o.status = 'delivered'
+  AND date(o.created_at) BETWEEN date(:debut) AND date(:fin)
+GROUP BY date(o.created_at)
+ORDER BY jour
 ```
 
 ---
@@ -244,6 +252,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 3 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de la recherche avec délai | PHP lint, reconstruction SQLite et tests HTTP des recherches, filtres, tris et résultats vides | J'ai relu et adapté les routes et les vues, puis vérifié les comportements dans l'application |
 | 4 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la protection des formulaires : CSRF, erreurs serveur, saisies conservées et double envoi | PHP lint et tests HTTP avec jeton valide, absent ou incorrect | J'ai vérifié les formulaires, ajusté les validations et intégré les champs CSRF |
 | 5 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de `deleted_at`, de la corbeille, des restaurations et des suppressions définitives | PHP lint, reconstruction SQLite et vérifications des données liées | J'ai relu les règles de blocage, adapté les requêtes aux suppressions logiques et testé les changements |
+| 6 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la création du tableau de bord : périodes, indicateurs, requêtes SQL et graphique en barres | PHP lint, reconstruction SQLite, tests des quatre périodes et accès utilisateur interdit | J'ai vérifié les totaux avec les données démo et intégré l'affichage au projet |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -266,6 +275,7 @@ Une ligne par séance de travail.
 | 2026-12-14 | ≈ 1 h | Étape 3 niveau 2 : tri serveur, recherche différée, filtres, paramètres dans l'adresse et messages sans résultat | Étape 4 : formulaires complets | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 4 niveau 2 : validation renforcée, saisies conservées, protection CSRF et double envoi | Étape 5 : suppression logique | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 5 niveau 2 : colonnes `deleted_at`, corbeille administrateur, restauration et suppressions définitives contrôlées | Étape 6 : tableau de bord | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 6 niveau 2 : tableau de bord, périodes, indicateurs, chiffre d'affaires livré et graphique | Étape 7 : profil et paramètres | Aucun |
 
 ---
 

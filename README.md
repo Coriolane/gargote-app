@@ -58,4 +58,8 @@ Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri
 - Corbeille réservée à l'administrateur
 - Restauration des éléments supprimés
 - Suppression définitive avec blocage des données liées
+- Tableau de bord réservé au gestionnaire et à l'administrateur
+- Commandes du jour, commandes en attente et chiffre d'affaires livré
+- Périodes jour, 7 jours, 30 jours et mois
+- Graphique d'évolution du chiffre d'affaires sans bibliothèque externe
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

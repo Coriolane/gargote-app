@@ -25,6 +25,9 @@ input[type=number], select { padding: 6px; width: 300px; max-width: 100%; }
 <body>
     <nav>
     <?php if ($utilisateur): ?>
+        <?php if (in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)): ?>
+            <a href="/tableau-de-bord">Tableau de bord</a>
+        <?php endif; ?>
         <a href="/clients">Clients</a>
         <a href="/produits">Produits</a>
         <a href="/commandes">Commandes</a>
