@@ -30,6 +30,20 @@
     </table>
 </section>
 
+<section class="alertes" aria-labelledby="titre-alertes">
+    <h2 id="titre-alertes">Alertes</h2>
+    <p>
+        <strong>⚠ Stock bas :</strong>
+        <?= (int) $produitsStockBas ?> produit(s) avec moins de <?= (int) $seuilStockBas ?> unités.
+        <a href="/produits?stock_bas=1">Voir les produits concernés</a>
+    </p>
+    <p>
+        <strong>⏰ Commandes en retard :</strong>
+        <?= (int) $commandesEnRetard ?> commande(s) en brouillon ou validée depuis plus de 24 heures.
+        <a href="/commandes?retard=1">Voir les commandes concernées</a>
+    </p>
+</section>
+
 <h2>Évolution du chiffre d'affaires livré</h2>
 <?php if (!$evolution): ?>
     <p class="vide">Aucune commande livrée pendant cette période. Choisissez une autre période.</p>

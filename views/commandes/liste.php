@@ -12,6 +12,10 @@
     </select>
     <label for="date-commandes">Date</label>
     <input type="date" id="date-commandes" name="date" value="<?= e($date) ?>">
+    <label>
+        <input type="checkbox" name="retard" value="1" <?= $retard ? 'checked' : '' ?>>
+        Commandes en retard
+    </label>
     <button type="submit">Filtrer</button>
 </form>
 
@@ -35,7 +39,14 @@
             ];
             foreach ($colonnes as $cle => $label):
                 $dirLien = $sort === $cle && $direction === 'asc' ? 'desc' : 'asc';
-                $paramsLien = http_build_query(['q' => $recherche, 'statut' => $statut, 'date' => $date, 'sort' => $cle, 'dir' => $dirLien]);
+                $paramsLien = http_build_query([
+                    'q' => $recherche,
+                    'statut' => $statut,
+                    'date' => $date,
+                    'retard' => $retard ? 1 : null,
+                    'sort' => $cle,
+                    'dir' => $dirLien,
+                ]);
             ?>
                 <th><a href="/commandes?<?= e($paramsLien) ?>"><?= e($label) ?></a></th>
             <?php endforeach; ?>

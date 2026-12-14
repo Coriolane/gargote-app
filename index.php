@@ -7,6 +7,7 @@ const LECTURE     = ['utilisateur', 'gestionnaire', 'administrateur'];
 const ECRITURE    = ['utilisateur', 'gestionnaire'];
 const SUPPRESSION = ['gestionnaire'];
 const PRODUIT_ECRITURE = ['gestionnaire', 'administrateur'];
+const SEUIL_STOCK_BAS = 5;
 // Dossier des vues
 Flight::set('flight.views.path', __DIR__ . '/views');
 
@@ -303,6 +304,20 @@ Flight::route('GET /tableau-de-bord', function () {
     $stmt->execute([$debut, $aujourdhui]);
     $evolution = $stmt->fetchAll();
 
+    $stmt = $db->prepare(
+        'SELECT COUNT(*) FROM products
+         WHERE deleted_at IS NULL AND stock < ?'
+    );
+    $stmt->execute([SEUIL_STOCK_BAS]);
+    $produitsStockBas = (int) $stmt->fetchColumn();
+
+    $commandesEnRetard = (int) $db->query(
+        'SELECT COUNT(*) FROM orders
+         WHERE deleted_at IS NULL
+           AND status IN ("draft", "validated")
+           AND datetime(created_at) < datetime("now", "-1 day")'
+    )->fetchColumn();
+
     afficher('tableau-de-bord/index', [
         'periode' => $periode,
         'debut' => $debut,
@@ -312,6 +327,9 @@ Flight::route('GET /tableau-de-bord', function () {
         'commandesEnAttente' => $commandesEnAttente,
         'chiffreAffaires' => $chiffreAffaires,
         'evolution' => $evolution,
+        'produitsStockBas' => $produitsStockBas,
+        'commandesEnRetard' => $commandesEnRetard,
+        'seuilStockBas' => SEUIL_STOCK_BAS,
     ], 'Tableau de bord');
 });
 
@@ -399,6 +417,7 @@ Flight::route('GET /produits', function () {
     $query = Flight::request()->query;
     $recherche = trim((string) ($query['q'] ?? ''));
     $categorie = (int) ($query['categorie'] ?? 0);
+    $stockBas = (string) ($query['stock_bas'] ?? '') === '1';
     $sort = (string) ($query['sort'] ?? 'name');
     $direction = strtolower((string) ($query['dir'] ?? 'asc')) === 'desc' ? 'DESC' : 'ASC';
     $colonnes = [
@@ -420,6 +439,10 @@ Flight::route('GET /produits', function () {
         $where[] = 'p.category_id = ?';
         $params[] = $categorie;
     }
+    if ($stockBas) {
+        $where[] = 'p.stock < ?';
+        $params[] = SEUIL_STOCK_BAS;
+    }
     $sqlWhere = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
     $db = Flight::db();
@@ -438,6 +461,8 @@ Flight::route('GET /produits', function () {
         'categories' => $db->query('SELECT * FROM categories ORDER BY name')->fetchAll(),
         'recherche' => $recherche,
         'categorie' => $categorie,
+        'stockBas' => $stockBas,
+        'seuilStockBas' => SEUIL_STOCK_BAS,
         'sort' => $sort,
         'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
     ], 'Produits');
@@ -590,6 +615,7 @@ Flight::route('GET /commandes', function () {
     $recherche = trim((string) ($query['q'] ?? ''));
     $statut = (string) ($query['statut'] ?? '');
     $date = (string) ($query['date'] ?? '');
+    $retard = (string) ($query['retard'] ?? '') === '1';
     $sort = (string) ($query['sort'] ?? 'created_at');
     $direction = strtolower((string) ($query['dir'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
     $colonnes = [
@@ -621,6 +647,11 @@ Flight::route('GET /commandes', function () {
         $where .= ($where === '' ? ' WHERE ' : ' AND ') . 'date(o.created_at) = date(?)';
         $params[] = $date;
     }
+    if ($retard) {
+        $where .= ($where === '' ? ' WHERE ' : ' AND ')
+            . 'o.status IN ("draft", "validated")
+               AND datetime(o.created_at) < datetime("now", "-1 day")';
+    }
 
     $stmt = $db->prepare(
         'SELECT o.id, o.status, o.created_at, c.name AS customer_name, u.name AS user_name,
@@ -640,6 +671,7 @@ Flight::route('GET /commandes', function () {
         'recherche' => $recherche,
         'statut' => $statut,
         'date' => $date,
+        'retard' => $retard,
         'sort' => $sort,
         'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
     ], 'Commandes');

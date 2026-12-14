@@ -37,7 +37,7 @@
 | # | Étape | Statut | Date de fin |
 |---|---|---|---|
 | 1 | Corbeille et restauration | Terminé | 2026-12-14 |
-| 2 | Alertes du tableau de bord | À faire | … |
+| 2 | Alertes du tableau de bord | Terminé | 2026-12-14 |
 | 3 | Préférences de l'utilisateur | À faire | … |
 | 4 | Gestion de la perte de connexion | À faire | … |
 | 5 | Contrôle qualité final | À faire | … |
@@ -69,21 +69,28 @@ Non, la corbeille ne doit pas être vidée automatiquement. Une suppression auto
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Alerte de stock bas, avec un seuil défini | [ ] | … | … |
-| Alerte de commandes en retard | [ ] | … | … |
-| Alertes affichées avec un texte et une icône, pas la couleur seule | [ ] | … | … |
-| Lien de chaque alerte vers la liste filtrée correspondante | [ ] | … | … |
-| Calcul des alertes réalisé côté base de données | [ ] | … | … |
+| Alerte de stock bas, avec un seuil défini | [x] | 2026-12-14 | ETU003392 |
+| Alerte de commandes en retard | [x] | 2026-12-14 | ETU003392 |
+| Alertes affichées avec un texte et une icône, pas la couleur seule | [x] | 2026-12-14 | ETU003392 |
+| Lien de chaque alerte vers la liste filtrée correspondante | [x] | 2026-12-14 | ETU003392 |
+| Calcul des alertes réalisé côté base de données | [x] | 2026-12-14 | ETU003392 |
 
 **Définitions retenues :**
 
-- Seuil de stock bas (valeur fixe ou propre à chaque produit) : …
-- Critère d'une commande en retard : …
+- Seuil de stock bas (valeur fixe ou propre à chaque produit) : seuil fixe de 5 unités ; un produit déclenche l'alerte si son stock est strictement inférieur à 5.
+- Critère d'une commande en retard : commande non supprimée, au statut `draft` ou `validated`, crée il y a plus de 24 heures.
 
 **Requête SQL de l'alerte de stock bas (à coller) :**
 
 ```sql
-…
+```sql
+SELECT COUNT(*)
+FROM products
+WHERE deleted_at IS NULL
+  AND stock < 5;
+```
+
+Le tableau de bord utilise ce même prédicat pour compter les produits. Le lien ouvre `/produits?stock_bas=1`, qui applique le filtre côté SQL.
 ```
 
 ---
@@ -166,6 +173,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | Étape | Outil utilisé | Demande faite (résumée) | Vérification effectuée | Modifications apportées au résultat |
 |---|---|---|---|---|
 | 1 | GitHub Copilot (Copilot SDK dans VS Code) | Ajouter le journal des actions liées à la corbeille et relier restauration/suppression aux éléments | PHP lint, reconstruction SQLite, test HTTP de restauration, vérification du journal administrateur et test du blocage des données liées | J'ai relu les règles, intégré les requêtes préparées et vérifié les actions avec l'administrateur |
+| 2 | GitHub Copilot (Copilot SDK dans VS Code) | guide du comment introduire les alertes stock bas et commande en retard au tableau de bord | PHP lint, base reconstruite, alertes comptées dans SQLite et liens HTTP vérifiés sur les listes | J'ai vérifié les critères, le seuil et les résultats affichés puis intégré les changements |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -184,6 +192,7 @@ Une ligne par séance de travail.
 | Date | Durée | Réalisé | Reste à faire | Blocages |
 |---|---|---|---|---|
 | 2026-12-14 | ≈ 1 h | Étape 1 niveau 3 partie 2 : journal des actions, corbeille, restauration, suppression définitive contrôlée et règle des données liées | Étape 2 : alertes du tableau de bord | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 2 niveau 3 partie 2 : alertes de stock bas et commandes en retard, liens vers filtres adaptés | Étape 3 : préférences de l'utilisateur | Aucun |
 
 ---
 

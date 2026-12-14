@@ -60,6 +60,7 @@ Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri
 - Suppression définitive avec blocage des données liées
 - Tableau de bord réservé au gestionnaire et à l'administrateur
 - Commandes du jour, commandes en attente et chiffre d'affaires livré
+- Alertes du tableau de bord : stock inférieur à 5 unités et commandes ouvertes depuis plus de 24 heures
 - Périodes jour, 7 jours, 30 jours et mois
 - Graphique d'évolution du chiffre d'affaires sans bibliothèque externe
 - Profil utilisateur pour modifier le nom et l'e-mail

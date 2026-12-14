@@ -12,6 +12,10 @@
             </option>
         <?php endforeach; ?>
     </select>
+    <label>
+        <input type="checkbox" name="stock_bas" value="1" <?= $stockBas ? 'checked' : '' ?>>
+        Stock bas (moins de <?= (int) $seuilStockBas ?>)
+    </label>
     <button type="submit">Filtrer</button>
 </form>
 
@@ -29,7 +33,13 @@
             $colonnes = ['name' => 'Nom', 'category' => 'Catégorie', 'price' => 'Prix (Ar)', 'stock' => 'Stock'];
             foreach ($colonnes as $cle => $label):
                 $dirLien = $sort === $cle && $direction === 'asc' ? 'desc' : 'asc';
-                $paramsLien = http_build_query(['q' => $recherche, 'categorie' => $categorie ?: null, 'sort' => $cle, 'dir' => $dirLien]);
+                $paramsLien = http_build_query([
+                    'q' => $recherche,
+                    'categorie' => $categorie ?: null,
+                    'stock_bas' => $stockBas ? 1 : null,
+                    'sort' => $cle,
+                    'dir' => $dirLien,
+                ]);
             ?>
                 <th><a href="/produits?<?= e($paramsLien) ?>"><?= e($label) ?></a></th>
             <?php endforeach; ?>

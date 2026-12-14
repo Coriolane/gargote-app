@@ -25,12 +25,14 @@
         table { width: 100%; border-collapse: collapse; background: #fff; }
         th, td { padding: 10px 8px; border-bottom: 1px solid #ddd; text-align: left; }
         .table-wrapper { overflow-x: auto; }
+        .alertes { margin: 20px 0; padding: 12px 16px; background: #fff3e0; border-left: 4px solid var(--accent); }
         .pagination a, .pagination span { margin-right: 8px; }
         .vide { padding: 24px; background: #fff; text-align: center; color: #666; }
         .erreur { color: var(--erreur); font-size: 0.9em; }
         .succes { background: #e6f4ea; color: var(--succes); padding: 12px; margin-bottom: 16px; border-left: 4px solid var(--succes); }
         .danger { background: var(--erreur); color: #fff; border: 0; padding: 8px 12px; cursor: pointer; }
         input, select { padding: 10px; width: 300px; max-width: 100%; border: 1px solid #777; border-radius: 4px; }
+        input[type=checkbox] { width: auto; min-height: 0; }
         button, .bouton-secondaire { padding: 10px 14px; min-height: 44px; cursor: pointer; border: 1px solid var(--principale); border-radius: 4px; }
         button { background: var(--principale); color: #fff; }
         .bouton-secondaire { background: #fff; color: var(--principale); }
