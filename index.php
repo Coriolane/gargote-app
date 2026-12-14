@@ -107,10 +107,41 @@ function messageFlash(string $texte): void
     $_SESSION['flash'] = $texte;
 }
 
+function jetonCsrf(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function champCsrf(): string
+{
+    return '<input type="hidden" name="csrf_token" value="' . e(jetonCsrf()) . '">';
+}
+
+function verifierJetonCsrf(): bool
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        return true;
+    }
+    $post = Flight::request()->data->getData();
+    $envoye = (string) ($post['csrf_token'] ?? '');
+    if ($envoye === '' || empty($_SESSION['csrf_token'])
+        || !hash_equals($_SESSION['csrf_token'], $envoye)) {
+        Flight::response()->status(403);
+        afficher('erreurs/403', [], 'Session invalide');
+        return false;
+    }
+    return true;
+}
+
 // Vérifie la connexion et le rôle. Retourne false si l'accès est refusé
 // (la réponse est déjà envoyée : la route doit alors s'arrêter).
 function exiger(array $rolesAutorises): bool
 {
+    if (!verifierJetonCsrf()) return false;
+
     $user = $_SESSION['user'] ?? null;
 
     if (!$user) {
@@ -907,6 +938,7 @@ Flight::route('GET /inscription', function () {
 });
 
 Flight::route('POST /inscription', function () {
+    if (!verifierJetonCsrf()) return;
     $post = Flight::request()->data->getData();
     $nom = trim($post['name'] ?? '');
     $mail = trim($post['email'] ?? '');
@@ -951,6 +983,7 @@ Flight::route('GET /connexion', function () {
 });
 
 Flight::route('POST /connexion', function () {
+    if (!verifierJetonCsrf()) return;
     $post = Flight::request()->data->getData();
     $mail = trim($post['email'] ?? '');
     $mdp = $post['password'] ?? '';
@@ -973,6 +1006,7 @@ Flight::route('POST /connexion', function () {
 
 // --- Déconnexion (en POST : une déconnexion ne se fait pas par simple lien) ---
 Flight::route('POST /deconnexion', function () {
+    if (!verifierJetonCsrf()) return;
     $_SESSION = [];
     session_regenerate_id(true);
     messageFlash('Vous êtes déconnecté.');

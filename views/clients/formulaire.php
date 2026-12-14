@@ -1,6 +1,7 @@
 <h1><?= e($titreForm) ?></h1>
 
 <form method="post" action="<?= e($action) ?>">
+    <?= champCsrf() ?>
     <p>
         <label for="name">Nom *</label><br>
         <input type="text" id="name" name="name" value="<?= e($client['name']) ?>" required maxlength="100">
@@ -17,7 +18,7 @@
     </p>
     <p>
         <label for="email">E-mail</label><br>
-        <input type="text" id="email" name="email" value="<?= e($client['email']) ?>">
+        <input type="email" id="email" name="email" value="<?= e($client['email']) ?>">
         <?php if (isset($erreurs['email'])): ?>
             <br><span class="erreur"><?= e($erreurs['email']) ?></span>
         <?php endif; ?>

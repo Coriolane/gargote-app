@@ -2,6 +2,7 @@
 <?php $modifiable = $modifiableClient ?? true; ?>
 
 <form method="post" action="<?= e($action) ?>">
+    <?= champCsrf() ?>
     <p>
         <label for="customer_id">Client *</label><br>
         <select id="customer_id" name="customer_id" required<?php if (!$modifiable): ?> disabled<?php endif; ?>>

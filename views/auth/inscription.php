@@ -1,6 +1,7 @@
 <h1>Inscription</h1>
 
 <form method="post" action="/inscription">
+    <?= champCsrf() ?>
     <p>
         <label for="name">Nom *</label><br>
         <input type="text" id="name" name="name" value="<?= e($valeurs['name']) ?>" required maxlength="100">
@@ -8,7 +9,7 @@
     </p>
     <p>
         <label for="email">E-mail *</label><br>
-        <input type="text" id="email" name="email" value="<?= e($valeurs['email']) ?>" required>
+        <input type="email" id="email" name="email" value="<?= e($valeurs['email']) ?>" required>
         <?php if (isset($erreurs['email'])): ?><br><span class="erreur"><?= e($erreurs['email']) ?></span><?php endif; ?>
     </p>
     <p>

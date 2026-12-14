@@ -5,9 +5,10 @@
 <?php endif; ?>
 
 <form method="post" action="/connexion">
+    <?= champCsrf() ?>
     <p>
         <label for="email">E-mail</label><br>
-        <input type="text" id="email" name="email" value="<?= e($email) ?>" required>
+        <input type="email" id="email" name="email" value="<?= e($email) ?>" required>
     </p>
     <p>
         <label for="password">Mot de passe</label><br>

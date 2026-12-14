@@ -42,6 +42,7 @@ foreach ($lignes as $ligne) {
 
 <?php if ($utilisateur['role'] === 'gestionnaire' && $commande['status'] !== 'cancelled'): ?>
     <form method="post" action="/commandes/<?= (int) $commande['id'] ?>/annuler" style="display:inline;">
+        <?= champCsrf() ?>
         <button type="submit" class="danger" onclick="return confirm('Annuler cette commande ?');">Annuler la commande</button>
     </form>
 <?php endif; ?>

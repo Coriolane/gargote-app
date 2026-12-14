@@ -32,6 +32,7 @@ input[type=number], select { padding: 6px; width: 300px; max-width: 100%; }
             <?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)
         </span>
         <form method="post" action="/deconnexion" style="display:inline;">
+            <?= champCsrf() ?>
             <button type="submit">Déconnexion</button>
         </form>
     <?php else: ?>

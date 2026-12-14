@@ -39,7 +39,7 @@
 | 1 | Produits et catégories | Terminé | 2026-12-12 |
 | 2 | Commandes et lignes de commande | Terminé | 2026-12-14 |
 | 3 | Tri, recherche et filtres | Terminé | 2026-12-14 |
-| 4 | Formulaires complets | À faire | … |
+| 4 | Formulaires complets | Terminé | 2026-12-14 |
 | 5 | Suppression logique et suppression définitive | À faire | … |
 | 6 | Tableau de bord | À faire | … |
 | 7 | Profil et paramètres | À faire | … |
@@ -111,15 +111,23 @@ La page envoie les paramètres `q`, `sort`, `dir`, `statut`, `date` ou `categori
 
 ## Étape 4 : Formulaires complets
 
-- [ ] Message d'erreur affiché près du champ concerné
-- [ ] Saisie conservée après une erreur
-- [ ] Protection contre le double envoi (bouton désactivé ou jeton)
-- [ ] Validation côté serveur au moins aussi stricte que côté client
-- [ ] Règles de validation de chaque formulaire listées dans le tableau ci-dessous
+- [x] Message d'erreur affiché près du champ concerné
+- [x] Saisie conservée après une erreur
+- [x] Protection contre le double envoi (bouton désactivé ou jeton)
+- [x] Validation côté serveur au moins aussi stricte que côté client
+- [x] Règles de validation de chaque formulaire listées dans le tableau ci-dessous
 
 | Formulaire | Règles de validation | Message d'erreur affiché |
 |---|---|---|
-| … | … | Test effectué sur une base contenant 3 clients, 10 produits et 2 commandes : les recherches, filtres et tris donnent un résultat immédiat dans un temps inférieur à une seconde dans l'environnement local. |
+| Inscription | Nom de 1 à 100 caractères ; e-mail valide et unique ; mot de passe de 8 caractères minimum ; confirmation identique | « Le nom est obligatoire (100 caractères maximum). » ; « Adresse e-mail invalide. » ; « Cette adresse e-mail est déjà utilisée. » ; « Le mot de passe doit contenir au moins 8 caractères. » ; « Les deux mots de passe ne sont pas identiques. » (sous chaque champ concerné) |
+| Connexion | E-mail et mot de passe requis | « E-mail ou mot de passe incorrect. » (même message dans les deux cas, pour ne pas révéler si l'e-mail existe ; l'e-mail saisi est conservé) |
+| Client | Nom obligatoire, 100 caractères maximum ; téléphone de 6 à 20 caractères (chiffres, espaces, +) ; e-mail valide | « Le nom est obligatoire. » ; « Téléphone invalide (chiffres, espaces et + uniquement, 6 à 20 caractères). » ; « Adresse e-mail invalide. » (sous chaque champ) |
+| Produit | Nom obligatoire, 100 caractères maximum ; prix entier supérieur ou égal à 0 ; stock entier supérieur ou égal à 0 ; catégorie existante | Un message sous chaque champ concerné (texte à recopier depuis le code) |
+| Commande | Client existant ; au moins une ligne ; produit existant ; quantité entiere supérieure à 0 ; quantité inférieure ou égale au stock affiché | Erreur sous le champ client ou message général près des lignes (texte à recopier depuis le code) |
+
+**Double envoi :** après chaque écriture réussie, redirection vers une autre page (Post/Redirect/Get), donc un rafraîchissement ne renvoie pas le formulaire. Le bouton est aussi désactivé après le premier clic, mais ce n'est qu'un confort du navigateur. La protection réelle est côté serveur.
+
+**Points ouverts :** le stock n'est pas décrémenté par une commande, donc la limite de quantité reste faible. Pas de protection CSRF. Les formulaires de profil et de mot de passe seront ajoutés à l'étape 7.
 
 ---
 
@@ -230,6 +238,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 1 | GitHub Copilot (Copilot SDK dans VS Code) | Accompagnement pour ajouter les produits et catégories (schéma, routes, vues, validation) | Vérifications techniques avec l'aide de Copilot, puis relecture et tests manuels par moi | J'ai relu et validé les changements ; le code a été adapté au projet |
 | 2 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'implémentation des commandes : schéma des statuts, création multi-lignes, détails, droits et annulation | PHP lint, reconstruction SQLite et tests HTTP manuels des créations, totaux, accès 403 et annulation | Les propositions ont été relues, intégrées au projet et testés par moi |
 | 3 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de la recherche avec délai | PHP lint, reconstruction SQLite et tests HTTP des recherches, filtres, tris et résultats vides | J'ai relu et adapté les routes et les vues, puis vérifié les comportements dans l'application |
+| 4 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la protection des formulaires : CSRF, erreurs serveur, saisies conservées et double envoi | PHP lint et tests HTTP avec jeton valide, absent ou incorrect | J'ai vérifié les formulaires, ajusté les validations et intégré les champs CSRF |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -250,6 +259,7 @@ Une ligne par séance de travail.
 | 2026-12-12 | ≈ 1 h | Étape 1 niveau 2 : schéma, données de démonstration, liste, détail, création/modification des produits, droits et suivi | Étapes suivantes du niveau 2 | Aucun |
 | 2026-12-14 | ≈ 2 h | Étape 2 niveau 2 : commandes à plusieurs lignes, prix unitaires, total recalculé, statuts, droits, détail et annulation | Étape 3 : tri, recherche et filtres | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 3 niveau 2 : tri serveur, recherche différée, filtres, paramètres dans l'adresse et messages sans résultat | Étape 4 : formulaires complets | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 4 niveau 2 : validation renforcée, saisies conservées, protection CSRF et double envoi | Étape 5 : suppression logique | Aucun |
 
 ---
 

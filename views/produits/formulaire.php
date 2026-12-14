@@ -1,6 +1,7 @@
 <h1><?= e($titreForm) ?></h1>
 
 <form method="post" action="<?= e($action) ?>">
+    <?= champCsrf() ?>
     <p>
         <label for="name">Nom *</label><br>
         <input type="text" id="name" name="name" value="<?= e($produit['name']) ?>" required maxlength="100">

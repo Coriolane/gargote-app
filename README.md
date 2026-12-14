@@ -44,5 +44,5 @@ Puis ouvrir http://localhost:8000
 
 ## État d'avancement
 
-Niveau 2 en cours : gestion des produits, catégories, commandes, ainsi que leur recherche, leur tri et leurs filtres.
+Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri, filtres et formulaires validés côté serveur avec protection CSRF.
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.
