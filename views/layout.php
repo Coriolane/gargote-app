@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="<?= e($langue ?? 'fr') ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -50,21 +50,22 @@
     <nav>
     <?php if ($utilisateur): ?>
         <?php if (in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)): ?>
-            <a href="/tableau-de-bord">Tableau de bord</a>
+            <a href="/tableau-de-bord"><?= e(t('nav.dashboard')) ?></a>
         <?php endif; ?>
-        <a href="/clients">Clients</a>
-        <a href="/produits">Produits</a>
-        <a href="/commandes">Commandes</a>
+        <a href="/clients"><?= e(t('nav.clients')) ?></a>
+        <a href="/produits"><?= e(t('nav.products')) ?></a>
+        <a href="/commandes"><?= e(t('nav.orders')) ?></a>
         <?php if ($utilisateur['role'] === 'administrateur'): ?>
-            <a href="/corbeille">Corbeille</a>
-            <a href="/journal">Journal</a>
+            <a href="/corbeille"><?= e(t('nav.trash')) ?></a>
+            <a href="/journal"><?= e(t('nav.journal')) ?></a>
         <?php endif; ?>
         <span style="color:#fff; margin-right:16px;">
-            <a href="/profil"><?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)</a>
+            <a href="/profil"><?= e(t('nav.profile')) ?>: <?= e($utilisateur['name']) ?></a>
         </span>
+        <a href="/preferences"><?= e(t('preferences.title')) ?></a>
         <form method="post" action="/deconnexion" style="display:inline;">
             <?= champCsrf() ?>
-            <button type="submit">Déconnexion</button>
+            <button type="submit"><?= e(t('nav.logout')) ?></button>
         </form>
     <?php else: ?>
         <a href="/connexion">Connexion</a>
@@ -76,22 +77,22 @@
         $chemin = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
         $segments = [];
         if (str_starts_with($chemin, '/clients')) {
-            $segments[] = ['Clients', '/clients'];
+            $segments[] = [t('nav.clients'), '/clients'];
         } elseif (str_starts_with($chemin, '/produits')) {
-            $segments[] = ['Produits', '/produits'];
+            $segments[] = [t('nav.products'), '/produits'];
         } elseif (str_starts_with($chemin, '/commandes')) {
-            $segments[] = ['Commandes', '/commandes'];
+            $segments[] = [t('nav.orders'), '/commandes'];
         } elseif (str_starts_with($chemin, '/corbeille')) {
-            $segments[] = ['Corbeille', '/corbeille'];
+            $segments[] = [t('nav.trash'), '/corbeille'];
         } elseif (str_starts_with($chemin, '/profil')) {
-            $segments[] = ['Profil', '/profil'];
+            $segments[] = [t('nav.profile'), '/profil'];
         } elseif (str_starts_with($chemin, '/tableau-de-bord')) {
-            $segments[] = ['Tableau de bord', '/tableau-de-bord'];
+            $segments[] = [t('nav.dashboard'), '/tableau-de-bord'];
         }
         ?>
         <?php if ($segments): ?>
             <nav class="fil-ariane" aria-label="Fil d'Ariane">
-                <a href="/">Accueil</a><span aria-hidden="true">›</span>
+                <a href="/"><?= e(t('nav.home')) ?></a><span aria-hidden="true">›</span>
                 <?php foreach ($segments as $index => $segment): ?>
                     <a href="<?= e($segment[1]) ?>"><?= e($segment[0]) ?></a>
                     <?php if ($index === count($segments) - 1): ?>

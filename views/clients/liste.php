@@ -1,21 +1,21 @@
-<h1>Clients</h1>
+<h1><?= e(t('nav.clients')) ?></h1>
 
 <form method="get" action="/clients" id="filtre-clients">
-    <label for="q-clients">Rechercher</label>
+    <label for="q-clients"><?= e(t('list.search')) ?></label>
     <input type="search" id="q-clients" name="q" value="<?= e($recherche) ?>">
-    <button type="submit">Filtrer</button>
+    <button type="submit"><?= e(t('list.filter')) ?></button>
 </form>
 
 <?php if (in_array($utilisateur['role'], ['utilisateur', 'gestionnaire'], true)): ?>
-    <p><a href="/clients/nouveau">+ Nouveau client</a></p>
+    <p><a href="/clients/nouveau"><?= e(t('list.addClient')) ?></a></p>
 <?php endif; ?>
 <?php if ($total === 0): ?>
-    <p class="vide">Aucun client ne correspond aux critères. Modifiez la recherche ou effacez les filtres.</p>
+    <p class="vide"><?= e(t('list.emptyClients')) ?> <?= e(t('list.emptyHint')) ?></p>
 <?php else: ?>
     <div class="table-wrapper">
     <table>
         <tr>
-            <?php foreach (['name' => 'Nom', 'phone' => 'Téléphone', 'email' => 'E-mail'] as $cle => $label):
+            <?php foreach (['name' => t('list.name'), 'phone' => t('list.phone'), 'email' => t('list.email')] as $cle => $label):
                 $dirLien = $sort === $cle && $direction === 'asc' ? 'desc' : 'asc';
             ?>
                 <th><a href="/clients?<?= e(http_build_query(['q' => $recherche, 'sort' => $cle, 'dir' => $dirLien])) ?>"><?= e($label) ?></a></th>

@@ -1,7 +1,7 @@
-<h1>Commandes</h1>
+<h1><?= e(t('nav.orders')) ?></h1>
 
 <form method="get" action="/commandes" id="filtre-commandes">
-    <label for="q-commandes">Rechercher</label>
+    <label for="q-commandes"><?= e(t('list.search')) ?></label>
     <input type="search" id="q-commandes" name="q" value="<?= e($recherche) ?>">
     <label for="statut-commandes">Statut</label>
     <select id="statut-commandes" name="statut">
@@ -16,26 +16,26 @@
         <input type="checkbox" name="retard" value="1" <?= $retard ? 'checked' : '' ?>>
         Commandes en retard
     </label>
-    <button type="submit">Filtrer</button>
+    <button type="submit"><?= e(t('list.filter')) ?></button>
 </form>
 
 <?php if (in_array($utilisateur['role'], ['utilisateur', 'gestionnaire'], true)): ?>
-    <p><a href="/commandes/nouveau">+ Nouvelle commande</a></p>
+    <p><a href="/commandes/nouveau"><?= e(t('list.addOrder')) ?></a></p>
 <?php endif; ?>
 
 <?php if (!$commandes): ?>
-    <p class="vide">Aucune commande ne correspond aux critères. Changez le statut, la date ou la recherche.</p>
+    <p class="vide"><?= e(t('list.emptyOrders')) ?> <?= e(t('list.emptyHint')) ?></p>
 <?php else: ?>
     <div class="table-wrapper">
     <table>
         <tr>
             <?php
             $colonnes = [
-                'id' => 'N°',
-                'customer' => 'Client',
-                'status' => 'Statut',
-                'total' => 'Total (Ar)',
-                'created_at' => 'Date',
+                'id' => t('list.number'),
+                'customer' => t('nav.clients'),
+                'status' => t('list.status'),
+                'total' => t('list.total'),
+                'created_at' => t('list.date'),
             ];
             foreach ($colonnes as $cle => $label):
                 $dirLien = $sort === $cle && $direction === 'asc' ? 'desc' : 'asc';

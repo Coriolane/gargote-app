@@ -8,6 +8,18 @@ const ECRITURE    = ['utilisateur', 'gestionnaire'];
 const SUPPRESSION = ['gestionnaire'];
 const PRODUIT_ECRITURE = ['gestionnaire', 'administrateur'];
 const SEUIL_STOCK_BAS = 5;
+$langueCourante = 'fr';
+function t(string $cle): string
+{
+    global $langueCourante;
+    static $traductions = [];
+    if (!isset($traductions[$langueCourante])) {
+        $fichier = __DIR__ . '/lang/' . $langueCourante . '.php';
+        $traductions[$langueCourante] = require $fichier;
+    }
+    return $traductions[$langueCourante][$cle] ?? $cle;
+}
+
 // Dossier des vues
 Flight::set('flight.views.path', __DIR__ . '/views');
 
@@ -27,12 +39,30 @@ function e(?string $texte): string
 // Affiche une vue à l'intérieur de la page commune (layout)
 function afficher(string $vue, array $donnees, string $titre): void
 {
+    global $langueCourante;
     $flash = $_SESSION['flash'] ?? null;
     unset($_SESSION['flash']);
     $utilisateur = $_SESSION['user'] ?? null;
+    $preferences = ['language' => 'fr', 'notifications_enabled' => 1];
+    if ($utilisateur) {
+        $stmt = Flight::db()->prepare('SELECT language, notifications_enabled FROM user_preferences WHERE user_id = ?');
+        $stmt->execute([(int) $utilisateur['id']]);
+        $preferences = $stmt->fetch() ?: $preferences;
+    }
+    $langueCourante = $preferences['language'];
 
-    Flight::render($vue, $donnees + ['utilisateur' => $utilisateur], 'contenu');
-    Flight::render('layout', ['titre' => $titre, 'flash' => $flash, 'utilisateur' => $utilisateur]);
+    Flight::render($vue, $donnees + [
+        'utilisateur' => $utilisateur,
+        'preferences' => $preferences,
+        'langue' => $langueCourante,
+    ], 'contenu');
+    Flight::render('layout', [
+        'titre' => $titre,
+        'flash' => $flash,
+        'utilisateur' => $utilisateur,
+        'preferences' => $preferences,
+        'langue' => $langueCourante,
+    ]);
 }
 
 // Valide les champs d'un client. Retourne [données nettoyées, erreurs].
@@ -330,7 +360,7 @@ Flight::route('GET /tableau-de-bord', function () {
         'produitsStockBas' => $produitsStockBas,
         'commandesEnRetard' => $commandesEnRetard,
         'seuilStockBas' => SEUIL_STOCK_BAS,
-    ], 'Tableau de bord');
+    ], t('nav.dashboard'));
 });
 
 // Corbeille réservée à l'administrateur
@@ -465,7 +495,7 @@ Flight::route('GET /produits', function () {
         'seuilStockBas' => SEUIL_STOCK_BAS,
         'sort' => $sort,
         'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
-    ], 'Produits');
+    ], t('nav.products'));
 });
 
 // Détail d'un produit
@@ -674,7 +704,7 @@ Flight::route('GET /commandes', function () {
         'retard' => $retard,
         'sort' => $sort,
         'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
-    ], 'Commandes');
+    ], t('nav.orders'));
 });
 
 // Formulaire de création d'une commande
@@ -1058,7 +1088,7 @@ Flight::route('GET /clients', function () {
         'recherche' => $recherche,
         'sort' => $sort,
         'direction' => strtolower($direction) === 'desc' ? 'desc' : 'asc',
-    ], 'Clients');
+    ], t('nav.clients'));
 });
 
 // Détail d'un client (l'identifiant doit être un nombre, sinon 404)
@@ -1224,6 +1254,8 @@ Flight::route('POST /inscription', function () {
     // Le rôle n'est jamais choisi par la personne : tout nouveau compte est "utilisateur"
     $stmt = Flight::db()->prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
     $stmt->execute([$nom, $mail, password_hash($mdp, PASSWORD_DEFAULT), 'utilisateur']);
+    $stmtPreferences = Flight::db()->prepare('INSERT INTO user_preferences (user_id) VALUES (?)');
+    $stmtPreferences->execute([(int) Flight::db()->lastInsertId()]);
 
     messageFlash('Compte créé. Vous pouvez vous connecter.');
     Flight::redirect('/connexion');
@@ -1380,6 +1412,60 @@ Flight::route('POST /profil/mot-de-passe', function () {
 
     messageFlash('Mot de passe modifié.');
     Flight::redirect('/profil');
+});
+
+// Préférences persistées en base pour chaque utilisateur
+Flight::route('GET /preferences', function () {
+    if (!exiger(LECTURE)) return;
+
+    $stmt = Flight::db()->prepare(
+        'SELECT language, notifications_enabled FROM user_preferences WHERE user_id = ?'
+    );
+    $stmt->execute([(int) $_SESSION['user']['id']]);
+    $preferences = $stmt->fetch() ?: ['language' => 'fr', 'notifications_enabled' => 1];
+
+    afficher('profil/preferences', [
+        'preferences' => $preferences,
+        'erreurs' => [],
+    ], t('preferences.title'));
+});
+
+Flight::route('POST /preferences', function () {
+    if (!exiger(LECTURE)) return;
+
+    $post = Flight::request()->data->getData();
+    $language = (string) ($post['language'] ?? '');
+    $notifications = ($post['notifications_enabled'] ?? '') === '1' ? 1 : 0;
+    $erreurs = [];
+
+    if (!in_array($language, ['fr', 'mg'], true)) {
+        $erreurs['language'] = 'Choisissez une langue proposée.';
+    }
+
+    $preferences = [
+        'language' => in_array($language, ['fr', 'mg'], true) ? $language : 'fr',
+        'notifications_enabled' => $notifications,
+    ];
+
+    if ($erreurs) {
+        afficher('profil/preferences', [
+            'preferences' => $preferences,
+            'erreurs' => $erreurs,
+        ], t('preferences.title'));
+        return;
+    }
+
+    $stmt = Flight::db()->prepare(
+        'INSERT INTO user_preferences (user_id, language, notifications_enabled)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET
+             language = excluded.language,
+             notifications_enabled = excluded.notifications_enabled'
+    );
+    $stmt->execute([(int) $_SESSION['user']['id'], $language, $notifications]);
+
+    messageFlash($language === 'mg' ? 'Voatahiry ny safidy.' : 'Préférences enregistrées.');
+    Flight::redirect('/preferences');
 });
 
 Flight::start();

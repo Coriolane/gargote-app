@@ -1,14 +1,14 @@
-<h1>Tableau de bord</h1>
+<h1><?= e(t('nav.dashboard')) ?></h1>
 
 <form method="get" action="/tableau-de-bord">
-    <label for="periode">Période</label>
+    <label for="periode"><?= e(t('dashboard.period')) ?></label>
     <select id="periode" name="periode">
-        <option value="jour" <?= $periode === 'jour' ? 'selected' : '' ?>>Aujourd'hui</option>
-        <option value="7jours" <?= $periode === '7jours' ? 'selected' : '' ?>>7 derniers jours</option>
-        <option value="30jours" <?= $periode === '30jours' ? 'selected' : '' ?>>30 derniers jours</option>
-        <option value="mois" <?= $periode === 'mois' ? 'selected' : '' ?>>Ce mois</option>
+        <option value="jour" <?= $periode === 'jour' ? 'selected' : '' ?>><?= e(t('dashboard.today')) ?></option>
+        <option value="7jours" <?= $periode === '7jours' ? 'selected' : '' ?>><?= e(t('dashboard.last7')) ?></option>
+        <option value="30jours" <?= $periode === '30jours' ? 'selected' : '' ?>><?= e(t('dashboard.last30')) ?></option>
+        <option value="mois" <?= $periode === 'mois' ? 'selected' : '' ?>><?= e(t('dashboard.thisMonth')) ?></option>
     </select>
-    <button type="submit">Afficher</button>
+    <button type="submit"><?= e(t('dashboard.show')) ?></button>
 </form>
 
 <p>Période du <?= e($debut) ?> au <?= e($fin) ?>.</p>
@@ -16,10 +16,10 @@
 <section aria-label="Indicateurs">
     <table>
         <tr>
-            <th>Commandes du jour</th>
-            <th>Commandes sur la période</th>
-            <th>Commandes en attente</th>
-            <th>Chiffre d'affaires livré (Ar)</th>
+            <th><?= e(t('dashboard.ordersToday')) ?></th>
+            <th><?= e(t('dashboard.ordersPeriod')) ?></th>
+            <th><?= e(t('dashboard.pending')) ?></th>
+            <th><?= e(t('dashboard.revenue')) ?></th>
         </tr>
         <tr>
             <td><?= (int) $commandesDuJour ?></td>
@@ -30,19 +30,21 @@
     </table>
 </section>
 
+<?php if ((int) $preferences['notifications_enabled'] === 1): ?>
 <section class="alertes" aria-labelledby="titre-alertes">
-    <h2 id="titre-alertes">Alertes</h2>
+    <h2 id="titre-alertes"><?= e(t('dashboard.alerts')) ?></h2>
     <p>
-        <strong>⚠ Stock bas :</strong>
-        <?= (int) $produitsStockBas ?> produit(s) avec moins de <?= (int) $seuilStockBas ?> unités.
-        <a href="/produits?stock_bas=1">Voir les produits concernés</a>
+        <strong>⚠ <?= e(t('dashboard.lowStock')) ?> :</strong>
+        <?= (int) $produitsStockBas ?> <?= e(t('dashboard.lowStockText')) ?> <?= (int) $seuilStockBas ?> <?= e(t('dashboard.units')) ?>
+        <a href="/produits?stock_bas=1"><?= e(t('dashboard.viewProducts')) ?></a>
     </p>
     <p>
-        <strong>⏰ Commandes en retard :</strong>
-        <?= (int) $commandesEnRetard ?> commande(s) en brouillon ou validée depuis plus de 24 heures.
-        <a href="/commandes?retard=1">Voir les commandes concernées</a>
+        <strong>⏰ <?= e(t('dashboard.overdue')) ?> :</strong>
+        <?= (int) $commandesEnRetard ?> <?= e(t('dashboard.overdueText')) ?>
+        <a href="/commandes?retard=1"><?= e(t('dashboard.viewOrders')) ?></a>
     </p>
 </section>
+<?php endif; ?>
 
 <h2>Évolution du chiffre d'affaires livré</h2>
 <?php if (!$evolution): ?>

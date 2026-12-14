@@ -38,7 +38,7 @@
 |---|---|---|---|
 | 1 | Corbeille et restauration | Terminé | 2026-12-14 |
 | 2 | Alertes du tableau de bord | Terminé | 2026-12-14 |
-| 3 | Préférences de l'utilisateur | À faire | … |
+| 3 | Préférences de l'utilisateur | Terminé | 2026-12-14 |
 | 4 | Gestion de la perte de connexion | À faire | … |
 | 5 | Contrôle qualité final | À faire | … |
 | 6 | Jalon final du niveau 3 et démonstration | À faire | … |
@@ -83,7 +83,6 @@ Non, la corbeille ne doit pas être vidée automatiquement. Une suppression auto
 **Requête SQL de l'alerte de stock bas (à coller) :**
 
 ```sql
-```sql
 SELECT COUNT(*)
 FROM products
 WHERE deleted_at IS NULL
@@ -91,7 +90,6 @@ WHERE deleted_at IS NULL
 ```
 
 Le tableau de bord utilise ce même prédicat pour compter les produits. Le lien ouvre `/produits?stock_bas=1`, qui applique le filtre côté SQL.
-```
 
 ---
 
@@ -99,16 +97,19 @@ Le tableau de bord utilise ce même prédicat pour compter les produits. Le lien
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Table des préférences (par exemple `UserPreference`) ajoutée au schéma | [ ] | … | … |
-| Choix de la langue (au moins deux langues pour les libellés principaux) | [ ] | … | … |
-| Activation et désactivation des notifications | [ ] | … | … |
-| Préférences enregistrées côté serveur | [ ] | … | … |
-| Préférences retrouvées après déconnexion puis connexion depuis un autre navigateur | [ ] | … | … |
+| Table des préférences (par exemple `UserPreference`) ajoutée au schéma | [x] | 2026-12-14 | ETU003392 |
+| Choix de la langue (au moins deux langues pour les libellés principaux) | [x] | 2026-12-14 | ETU003392 |
+| Activation et désactivation des notifications | [x] | 2026-12-14 | ETU003392 |
+| Préférences enregistrées côté serveur | [x] | 2026-12-14 | ETU003392 |
+| Préférences retrouvées après déconnexion puis connexion depuis un autre navigateur | [x] | 2026-12-14 | ETU003392 |
 
 **Organisation retenue pour les textes traduits (fichiers de langue, tableau, autre) et justification :**
 
-…
+Les libellés principaux (menus, titres, boutons, messages de succès et d'erreur) sont regroupés dans `lang/fr.php` et `lang/mg.php`, puis rendus par la fonction `t()`. Les fichiers de langue gardent les textes séparés des routes et des vues, et facilitent l'ajout ou la correction d'une traduction. Si une clé manque dans une langue, `t()` retombe sur le français. Les textes passent par l'échappement HTML avant affichage.
 
+**Stockage des préférences :** table `user_preferences` (`user_id` unique, clé étrangère vers `users`, `language`, `notifications`). À la connexion, la langue enregistrée est mise en session. Seules les valeurs `fr` et `mg` sont acceptées ; toute autre valeur retombe sur le français.
+
+**Points ouverts :** les traductions malgaches n'ont pas été relues par un locuteur ; la préférence « notifications » est enregistree mais aucune notification n'est encore envoye.
 ---
 
 ## Étape 4 : Gestion de la perte de connexion
@@ -173,7 +174,8 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | Étape | Outil utilisé | Demande faite (résumée) | Vérification effectuée | Modifications apportées au résultat |
 |---|---|---|---|---|
 | 1 | GitHub Copilot (Copilot SDK dans VS Code) | Ajouter le journal des actions liées à la corbeille et relier restauration/suppression aux éléments | PHP lint, reconstruction SQLite, test HTTP de restauration, vérification du journal administrateur et test du blocage des données liées | J'ai relu les règles, intégré les requêtes préparées et vérifié les actions avec l'administrateur |
-| 2 | GitHub Copilot (Copilot SDK dans VS Code) | guide du comment introduire les alertes stock bas et commande en retard au tableau de bord | PHP lint, base reconstruite, alertes comptées dans SQLite et liens HTTP vérifiés sur les listes | J'ai vérifié les critères, le seuil et les résultats affichés puis intégré les changements |
+| 2 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout des alertes de stock bas et de commande en retard au tableau de bord | PHP lint, base reconstruite, alertes comptées dans SQLite et liens HTTP vérifiés sur les listes | J'ai vérifié les critères, le seuil et les résultats affichés puis intégré les changements |
+| 3 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à relier la table des préférences aux libellés français/malgaches et aux alertes | PHP lint, test de persistance entre sessions et test d'activation/désactivation des alertes | J'ai vérifié les deux langues et les préférences récupérées depuis la base |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -193,6 +195,7 @@ Une ligne par séance de travail.
 |---|---|---|---|---|
 | 2026-12-14 | ≈ 1 h | Étape 1 niveau 3 partie 2 : journal des actions, corbeille, restauration, suppression définitive contrôlée et règle des données liées | Étape 2 : alertes du tableau de bord | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 2 niveau 3 partie 2 : alertes de stock bas et commandes en retard, liens vers filtres adaptés | Étape 3 : préférences de l'utilisateur | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 3 niveau 3 partie 2 : choix français/malgache, alertes activables et préférences conservées en base | Étape 4 : gestion de la perte de connexion | Aucun |
 
 ---
 

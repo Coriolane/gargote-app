@@ -19,5 +19,6 @@
         <?php endif; ?>
     </p>
     <button type="submit">Enregistrer</button>
+    <a href="/preferences"><?= e(t('preferences.title')) ?></a>
     <a href="/profil/mot-de-passe">Changer mon mot de passe</a>
 </form>

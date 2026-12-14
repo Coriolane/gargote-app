@@ -1,7 +1,7 @@
-<h1>Produits</h1>
+<h1><?= e(t('nav.products')) ?></h1>
 
 <form method="get" action="/produits" id="filtre-produits">
-    <label for="q-produits">Rechercher</label>
+    <label for="q-produits"><?= e(t('list.search')) ?></label>
     <input type="search" id="q-produits" name="q" value="<?= e($recherche) ?>">
     <label for="categorie-produits">Categorie</label>
     <select id="categorie-produits" name="categorie">
@@ -16,21 +16,21 @@
         <input type="checkbox" name="stock_bas" value="1" <?= $stockBas ? 'checked' : '' ?>>
         Stock bas (moins de <?= (int) $seuilStockBas ?>)
     </label>
-    <button type="submit">Filtrer</button>
+    <button type="submit"><?= e(t('list.filter')) ?></button>
 </form>
 
 <?php if (in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)): ?>
-    <p><a href="/produits/nouveau">+ Nouveau produit</a></p>
+    <p><a href="/produits/nouveau"><?= e(t('list.addProduct')) ?></a></p>
 <?php endif; ?>
 
 <?php if (!$produits): ?>
-    <p class="vide">Aucun produit ne correspond aux critères. Modifiez la catégorie ou la recherche.</p>
+    <p class="vide"><?= e(t('list.emptyProducts')) ?> <?= e(t('list.emptyHint')) ?></p>
 <?php else: ?>
     <div class="table-wrapper">
     <table>
         <tr>
             <?php
-            $colonnes = ['name' => 'Nom', 'category' => 'Catégorie', 'price' => 'Prix (Ar)', 'stock' => 'Stock'];
+            $colonnes = ['name' => t('list.name'), 'category' => t('list.category'), 'price' => t('list.price'), 'stock' => t('list.stock')];
             foreach ($colonnes as $cle => $label):
                 $dirLien = $sort === $cle && $direction === 'asc' ? 'desc' : 'asc';
                 $paramsLien = http_build_query([

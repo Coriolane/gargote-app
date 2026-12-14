@@ -44,7 +44,7 @@ Puis ouvrir http://localhost:8000
 
 ## État d'avancement
 
-Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri, filtres, formulaires validés côté serveur, protection CSRF et suppression logique.
+Niveau 3, partie 2 en cours : journal des actions, alertes du tableau de bord, préférences persistantes et gestion de la perte de connexion.
 
 ## Fonctionnalités principales
 
@@ -69,4 +69,5 @@ Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri
 - Fil d'Ariane, retours de navigation, états vides explicites et messages accessibles
 - Charte visuelle documentée dans `docs/charte.md`
 - Journal des actions sensibles consultable par l'administrateur
+- Préférences persistantes par utilisateur : interface en français ou malgache et alertes activables/désactivables
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.
