@@ -46,3 +46,10 @@ foreach ($lignes as $ligne) {
         <button type="submit" class="danger" onclick="return confirm('Annuler cette commande ?');">Annuler la commande</button>
     </form>
 <?php endif; ?>
+
+<?php if (in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)): ?>
+    <form method="post" action="/commandes/<?= (int) $commande['id'] ?>/supprimer" style="display:inline;">
+        <?= champCsrf() ?>
+        <button type="submit" class="danger" onclick="return confirm('Déplacer cette commande dans la corbeille ?');">Déplacer dans la corbeille</button>
+    </form>
+<?php endif; ?>

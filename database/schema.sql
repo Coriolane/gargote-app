@@ -8,7 +8,8 @@ CREATE TABLE users (
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'utilisateur'
                   CHECK (role IN ('utilisateur', 'gestionnaire', 'administrateur')),
-    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_at    TEXT
 );
 
 -- Clients de la gargote
@@ -17,7 +18,8 @@ CREATE TABLE customers (
     name       TEXT NOT NULL,
     phone      TEXT,
     email      TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_at TEXT
 );
 
 -- Catégories de produits (ex. plats, boissons)
@@ -33,6 +35,7 @@ CREATE TABLE products (
     price       INTEGER NOT NULL CHECK (price >= 0),
     stock       INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
     category_id INTEGER NOT NULL,
+    deleted_at  TEXT,
     FOREIGN KEY (category_id) REFERENCES categories(id)
 );
 
@@ -44,6 +47,7 @@ CREATE TABLE orders (
     status      TEXT NOT NULL DEFAULT 'draft'
                 CHECK (status IN ('draft', 'validated', 'delivered', 'cancelled')),
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_at  TEXT,
     FOREIGN KEY (customer_id) REFERENCES customers(id),
     FOREIGN KEY (user_id) REFERENCES users(id)
 );

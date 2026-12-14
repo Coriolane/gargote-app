@@ -44,5 +44,18 @@ Puis ouvrir http://localhost:8000
 
 ## État d'avancement
 
-Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri, filtres et formulaires validés côté serveur avec protection CSRF.
+Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri, filtres, formulaires validés côté serveur, protection CSRF et suppression logique.
+
+## Fonctionnalités principales
+
+- Gestion des clients, produits et catégories
+- Création de commandes avec plusieurs lignes et prix unitaires enregistrés
+- Calcul du total à partir des lignes
+- Recherche, tri et filtres avec paramètres conservés dans l'adresse
+- Rôles utilisateur, gestionnaire et administrateur
+- Validation serveur et jetons CSRF sur les formulaires
+- Suppression logique avec champ `deleted_at`
+- Corbeille réservée à l'administrateur
+- Restauration des éléments supprimés
+- Suppression définitive avec blocage des données liées
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

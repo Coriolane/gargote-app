@@ -15,6 +15,7 @@ erDiagram
         TEXT password_hash
         TEXT role
         TEXT created_at
+        TEXT deleted_at
     }
     CUSTOMERS {
         INTEGER id PK
@@ -22,6 +23,7 @@ erDiagram
         TEXT phone
         TEXT email
         TEXT created_at
+        TEXT deleted_at
     }
     CATEGORIES {
         INTEGER id PK
@@ -33,6 +35,7 @@ erDiagram
         INTEGER price
         INTEGER stock
         INTEGER category_id FK
+        TEXT deleted_at
     }
     ORDERS {
         INTEGER id PK
@@ -40,6 +43,7 @@ erDiagram
         INTEGER user_id FK
         TEXT status
         TEXT created_at
+        TEXT deleted_at
     }
     ORDER_LINES {
         INTEGER id PK

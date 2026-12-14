@@ -6,7 +6,7 @@ session_start();
 const LECTURE     = ['utilisateur', 'gestionnaire', 'administrateur'];
 const ECRITURE    = ['utilisateur', 'gestionnaire'];
 const SUPPRESSION = ['gestionnaire'];
-const PRODUIT_ECRITURE = ['gestionnaire'];
+const PRODUIT_ECRITURE = ['gestionnaire', 'administrateur'];
 // Dossier des vues
 Flight::set('flight.views.path', __DIR__ . '/views');
 
@@ -160,7 +160,7 @@ function exiger(array $rolesAutorises): bool
 // Récupère un client ou déclenche le 404
 function trouverClient(string $id): ?array
 {
-    $stmt = Flight::db()->prepare('SELECT * FROM customers WHERE id = ?');
+    $stmt = Flight::db()->prepare('SELECT * FROM customers WHERE id = ? AND deleted_at IS NULL');
     $stmt->execute([$id]);
     return $stmt->fetch() ?: null;
 }
@@ -172,7 +172,7 @@ function trouverCommande(string $id): ?array
          FROM orders o
          JOIN customers c ON c.id = o.customer_id
          JOIN users u ON u.id = o.user_id
-         WHERE o.id = ?'
+         WHERE o.id = ? AND o.deleted_at IS NULL'
     );
     $stmt->execute([$id]);
     return $stmt->fetch() ?: null;
@@ -200,6 +200,74 @@ function statutCommandeFrancais(string $statut): string
 Flight::map('notFound', function () {
     Flight::response()->status(404);
     afficher('erreurs/404', [], 'Page introuvable');
+});
+
+// Corbeille réservée à l'administrateur
+Flight::route('GET /corbeille', function () {
+    if (!exiger(['administrateur'])) return;
+
+    $db = Flight::db();
+    afficher('corbeille/liste', [
+        'clients' => $db->query('SELECT id, name, deleted_at FROM customers WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC')->fetchAll(),
+        'produits' => $db->query('SELECT id, name, deleted_at FROM products WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC')->fetchAll(),
+        'commandes' => $db->query('SELECT id, deleted_at FROM orders WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC')->fetchAll(),
+    ], 'Corbeille');
+});
+
+// Restauration des éléments supprimés
+Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/restaurer', function ($entite, $id) {
+    if (!exiger(['administrateur'])) return;
+
+    $tables = [
+        'clients' => 'customers',
+        'produits' => 'products',
+        'commandes' => 'orders',
+    ];
+    $table = $tables[$entite] ?? null;
+    if (!$table) {
+        Flight::notFound();
+        return;
+    }
+    $stmt = Flight::db()->prepare("UPDATE $table SET deleted_at = NULL WHERE id = ?");
+    $stmt->execute([$id]);
+    messageFlash('Élément restauré.');
+    Flight::redirect('/corbeille');
+});
+
+Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/supprimer', function ($entite, $id) {
+    if (!exiger(['administrateur'])) return;
+
+    $db = Flight::db();
+    try {
+        if ($entite === 'clients') {
+            $stmt = $db->prepare('SELECT 1 FROM orders WHERE customer_id = ?');
+            $stmt->execute([$id]);
+            if ($stmt->fetch()) {
+                messageFlash('Impossible : ce client a encore des commandes actives.');
+            } else {
+                $db->prepare("DELETE FROM customers WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
+                messageFlash('Client supprimé définitivement.');
+            }
+        } elseif ($entite === 'produits') {
+            $stmt = $db->prepare('SELECT 1 FROM order_lines WHERE product_id = ?');
+            $stmt->execute([$id]);
+            if ($stmt->fetch()) {
+                messageFlash('Impossible : ce produit apparaît dans une commande.');
+            } else {
+                $db->prepare("DELETE FROM products WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
+                messageFlash('Produit supprimé définitivement.');
+            }
+        } elseif ($entite === 'commandes') {
+            $db->prepare("DELETE FROM orders WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
+            messageFlash('Commande supprimée définitivement.');
+        } else {
+            Flight::notFound();
+            return;
+        }
+    } catch (PDOException $exception) {
+        messageFlash('Suppression définitive impossible : des données liées existent.');
+    }
+    Flight::redirect('/corbeille');
 });
 
 // Accueil : redirige vers la liste des clients
@@ -243,6 +311,7 @@ Flight::route('GET /produits', function () {
          FROM products p
          JOIN categories c ON c.id = p.category_id'
         . $sqlWhere
+        . ($sqlWhere ? ' AND p.deleted_at IS NULL' : ' WHERE p.deleted_at IS NULL')
         . ' ORDER BY ' . $colonneSql . ' ' . $direction
     );
     $stmt->execute($params);
@@ -265,7 +334,7 @@ Flight::route('GET /produits/@id:[0-9]+', function ($id) {
         'SELECT p.*, c.name AS category_name
          FROM products p
          JOIN categories c ON c.id = p.category_id
-         WHERE p.id = ?'
+         WHERE p.id = ? AND p.deleted_at IS NULL'
     );
     $stmt->execute([$id]);
     $produit = $stmt->fetch();
@@ -321,7 +390,7 @@ Flight::route('POST /produits', function () {
 Flight::route('GET /produits/@id:[0-9]+/modifier', function ($id) {
     if (!exiger(PRODUIT_ECRITURE)) return;
 
-    $stmt = Flight::db()->prepare('SELECT * FROM products WHERE id = ?');
+    $stmt = Flight::db()->prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL');
     $stmt->execute([$id]);
     $produit = $stmt->fetch();
     if (!$produit) {
@@ -338,10 +407,33 @@ Flight::route('GET /produits/@id:[0-9]+/modifier', function ($id) {
     ], 'Modifier le produit');
 });
 
+// Suppression logique d'un produit
+Flight::route('GET /produits/@id:[0-9]+/supprimer', function ($id) {
+    if (!exiger(PRODUIT_ECRITURE)) return;
+    $stmt = Flight::db()->prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL');
+    $stmt->execute([$id]);
+    $produit = $stmt->fetch();
+    if (!$produit) {
+        Flight::notFound();
+        return;
+    }
+    afficher('produits/supprimer', ['produit' => $produit], 'Supprimer le produit');
+});
+
+Flight::route('POST /produits/@id:[0-9]+/supprimer', function ($id) {
+    if (!exiger(PRODUIT_ECRITURE)) return;
+    $stmt = Flight::db()->prepare(
+        'UPDATE products SET deleted_at = datetime("now") WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([$id]);
+    messageFlash('Produit déplacé dans la corbeille.');
+    Flight::redirect('/produits');
+});
+
 Flight::route('POST /produits/@id:[0-9]+/modifier', function ($id) {
     if (!exiger(PRODUIT_ECRITURE)) return;
 
-    $stmt = Flight::db()->prepare('SELECT * FROM products WHERE id = ?');
+    $stmt = Flight::db()->prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL');
     $stmt->execute([$id]);
     if (!$stmt->fetch()) {
         Flight::notFound();
@@ -398,6 +490,7 @@ Flight::route('GET /commandes', function () {
         $where = ' WHERE o.user_id = ?';
         $params[] = (int) $utilisateur['id'];
     }
+    $where .= ($where === '' ? ' WHERE o.deleted_at IS NULL' : ' AND o.deleted_at IS NULL');
     if ($recherche !== '') {
         $where .= ($where === '' ? ' WHERE ' : ' AND ') . '(c.name LIKE ? OR u.name LIKE ?)';
         $params[] = '%' . $recherche . '%';
@@ -446,7 +539,7 @@ Flight::route('GET /commandes/nouveau', function () {
         'produits' => Flight::db()->query(
             'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
              FROM products p JOIN categories c ON c.id = p.category_id
-             WHERE p.stock > 0 ORDER BY p.name'
+             WHERE p.deleted_at IS NULL AND p.stock > 0 ORDER BY p.name'
         )->fetchAll(),
         'erreurs' => [],
         'action' => '/commandes',
@@ -476,7 +569,7 @@ Flight::route('POST /commandes', function () {
         $productId = (int) ($productIds[$index] ?? 0);
         $quantity = (int) ($quantities[$index] ?? 0);
         $stmt = $db->prepare(
-            'SELECT id, name, price, stock FROM products WHERE id = ?'
+            'SELECT id, name, price, stock FROM products WHERE id = ? AND deleted_at IS NULL'
         );
         $stmt->execute([$productId]);
         $produit = $stmt->fetch();
@@ -514,7 +607,7 @@ Flight::route('POST /commandes', function () {
             'produits' => $db->query(
                 'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
                  FROM products p JOIN categories c ON c.id = p.category_id
-                 WHERE p.stock > 0 ORDER BY p.name'
+                 WHERE p.deleted_at IS NULL AND p.stock > 0 ORDER BY p.name'
             )->fetchAll(),
             'erreurs' => $erreurs,
             'action' => '/commandes',
@@ -614,7 +707,7 @@ Flight::route('GET /commandes/@id:[0-9]+/modifier', function ($id) {
         'produits' => Flight::db()->query(
             'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
              FROM products p JOIN categories c ON c.id = p.category_id
-             ORDER BY p.name'
+             WHERE p.deleted_at IS NULL ORDER BY p.name'
         )->fetchAll(),
         'erreurs' => [],
         'action' => "/commandes/$id/modifier",
@@ -650,7 +743,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
     foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
         $productId = (int) ($productIds[$index] ?? 0);
         $quantity = (int) ($quantities[$index] ?? 0);
-        $stmt = $db->prepare('SELECT id, name, price, stock FROM products WHERE id = ?');
+        $stmt = $db->prepare('SELECT id, name, price, stock FROM products WHERE id = ? AND deleted_at IS NULL');
         $stmt->execute([$productId]);
         $produit = $stmt->fetch();
         if (!$produit) {
@@ -671,7 +764,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
                 return ['product_id' => $productIds[$index] ?? '', 'quantity' => $quantities[$index] ?? 1];
             }, array_keys(is_array($productIds) ? $productIds : [])),
             'clients' => $db->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
-            'produits' => $db->query('SELECT p.id, p.name, p.price, p.stock, c.name AS category_name FROM products p JOIN categories c ON c.id = p.category_id ORDER BY p.name')->fetchAll(),
+            'produits' => $db->query('SELECT p.id, p.name, p.price, p.stock, c.name AS category_name FROM products p JOIN categories c ON c.id = p.category_id WHERE p.deleted_at IS NULL ORDER BY p.name')->fetchAll(),
             'erreurs' => $erreurs,
             'action' => "/commandes/$id/modifier",
             'titreForm' => 'Modifier la commande #' . $id,
@@ -746,6 +839,21 @@ Flight::route('POST /commandes/@id:[0-9]+/annuler', function ($id) {
     Flight::redirect("/commandes/$id");
 });
 
+// Suppression logique d'une commande
+Flight::route('POST /commandes/@id:[0-9]+/supprimer', function ($id) {
+    if (!exiger(['gestionnaire', 'administrateur'])) return;
+    if (!trouverCommande($id)) {
+        Flight::notFound();
+        return;
+    }
+    $stmt = Flight::db()->prepare(
+        'UPDATE orders SET deleted_at = datetime("now") WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([$id]);
+    messageFlash('Commande déplacée dans la corbeille.');
+    Flight::redirect('/commandes');
+});
+
 // Liste des clients avec pagination côté serveur
 Flight::route('GET /clients', function () {
     if (!exiger(LECTURE)) return;
@@ -763,10 +871,10 @@ Flight::route('GET /clients', function () {
     ];
     $colonneSql = $colonnes[$sort] ?? $colonnes['id'];
 
-    $where = '';
+    $where = ' WHERE deleted_at IS NULL';
     $params = [];
     if ($recherche !== '') {
-        $where = ' WHERE name LIKE ? OR phone LIKE ? OR email LIKE ?';
+        $where = ' WHERE deleted_at IS NULL AND (name LIKE ? OR phone LIKE ? OR email LIKE ?)';
         $params[] = '%' . $recherche . '%';
         $params[] = '%' . $recherche . '%';
         $params[] = '%' . $recherche . '%';
@@ -809,7 +917,7 @@ Flight::route('GET /clients/@id:[0-9]+', function ($id) {
     if (!exiger(LECTURE)) return;
     $db = Flight::db();
 
-    $stmt = $db->prepare('SELECT * FROM customers WHERE id = ?');
+    $stmt = $db->prepare('SELECT * FROM customers WHERE id = ? AND deleted_at IS NULL');
     $stmt->execute([$id]);
     $client = $stmt->fetch();
 
@@ -824,7 +932,7 @@ Flight::route('GET /clients/@id:[0-9]+', function ($id) {
                 COALESCE(SUM(l.quantity * l.unit_price), 0) AS total
          FROM orders o
          LEFT JOIN order_lines l ON l.order_id = o.id
-         WHERE o.customer_id = ?
+         WHERE o.customer_id = ? AND o.deleted_at IS NULL
          GROUP BY o.id
          ORDER BY o.created_at DESC'
     );
@@ -918,17 +1026,12 @@ Flight::route('POST /clients/@id:[0-9]+/supprimer', function ($id) {
  if (!exiger(SUPPRESSION)) return;
 if (!trouverClient($id)) { Flight::notFound(); return; }
 
-    try {
-        $stmt = Flight::db()->prepare('DELETE FROM customers WHERE id = ?');
-        $stmt->execute([$id]);
-    } catch (PDOException $ex) {
-        // Clé étrangère : le client a des commandes
-        messageFlash('Impossible de supprimer ce client : il a des commandes.');
-        Flight::redirect("/clients/$id");
-        return;
-    }
+    $stmt = Flight::db()->prepare(
+        'UPDATE customers SET deleted_at = datetime("now") WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([$id]);
 
-    messageFlash('Client supprimé.');
+    messageFlash('Client déplacé dans la corbeille.');
     Flight::redirect('/clients');
 });
 
@@ -988,7 +1091,7 @@ Flight::route('POST /connexion', function () {
     $mail = trim($post['email'] ?? '');
     $mdp = $post['password'] ?? '';
 
-    $stmt = Flight::db()->prepare('SELECT * FROM users WHERE email = ?');
+    $stmt = Flight::db()->prepare('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL');
     $stmt->execute([$mail]);
     $user = $stmt->fetch();
 

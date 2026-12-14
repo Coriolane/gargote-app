@@ -40,7 +40,7 @@
 | 2 | Commandes et lignes de commande | Terminé | 2026-12-14 |
 | 3 | Tri, recherche et filtres | Terminé | 2026-12-14 |
 | 4 | Formulaires complets | Terminé | 2026-12-14 |
-| 5 | Suppression logique et suppression définitive | À faire | … |
+| 5 | Suppression logique et suppression définitive | Terminé | 2026-12-14 |
 | 6 | Tableau de bord | À faire | … |
 | 7 | Profil et paramètres | À faire | … |
 | 8 | Navigation et retours à l'utilisateur | À faire | … |
@@ -127,21 +127,25 @@ La page envoie les paramètres `q`, `sort`, `dir`, `statut`, `date` ou `categori
 
 **Double envoi :** après chaque écriture réussie, redirection vers une autre page (Post/Redirect/Get), donc un rafraîchissement ne renvoie pas le formulaire. Le bouton est aussi désactivé après le premier clic, mais ce n'est qu'un confort du navigateur. La protection réelle est côté serveur.
 
-**Points ouverts :** le stock n'est pas décrémenté par une commande, donc la limite de quantité reste faible. Pas de protection CSRF. Les formulaires de profil et de mot de passe seront ajoutés à l'étape 7.
+**Points ouverts :** le stock n'est pas décrémenté par une commande, donc la limite de quantité reste faible. Les formulaires de profil et de mot de passe seront ajoutés à l'étape 7.
 
 ---
 
 ## Étape 5 : Suppression logique et suppression définitive
 
-- [ ] Champ `deleted_at` présent sur les entités concernées
-- [ ] La suppression normale remplit `deleted_at` au lieu d'effacer la ligne
-- [ ] Les listes et les recherches ignorent les lignes supprimées
-- [ ] Suppression définitive réservée à l'administrateur
-- [ ] Règle appliquée aux données liées (blocage, cascade ou autre) documentée
+- [x] Champ `deleted_at` présent sur les entités concernées
+- [x] La suppression normale remplit `deleted_at` au lieu d'effacer la ligne
+- [x] Les listes et les recherches ignorent les lignes supprimées
+- [x] Suppression définitive réservée à l'administrateur
+- [x] Règle appliquée aux données liées (blocage, cascade ou autre) documentée
 
 **Règle choisie pour les données liées et justification :**
 
-…
+Les champs `deleted_at` sont ajoutés aux utilisateurs, clients, produits et commandes. La suppression normale (gestionnaire) remplit `deleted_at` au lieu d'effacer la ligne, ce qui conserve l'historique et permet de restaurer. Les listes, recherches, détails, connexions et totaux ignorent les lignes supprimées. Une corbeille réservée à l'administrateur permet de restaurer ou de supprimer définitivement.
+
+Données liées : un client ou un produit supprimé logiquement reste affiché dans les anciennes commandes qui le référencent, mais ne peut plus être choisi pour une nouvelle commande. Un client, un produit ou un utilisateur ayant des commandes ne peut pas être supprimé définitivement (clé étrangère sans cascade), avec un message clair. La suppression définitive d'une commande supprime ses lignes (`ON DELETE CASCADE`). Les catégories n'ont pas de suppression logique : une catégorie contenant des produits ne peut pas être supprimée.
+
+**Points ouverts :** l'e-mail d'un utilisateur supprimé reste réservé par la contrainte `UNIQUE`.
 
 ---
 
@@ -239,6 +243,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 2 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'implémentation des commandes : schéma des statuts, création multi-lignes, détails, droits et annulation | PHP lint, reconstruction SQLite et tests HTTP manuels des créations, totaux, accès 403 et annulation | Les propositions ont été relues, intégrées au projet et testés par moi |
 | 3 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de la recherche avec délai | PHP lint, reconstruction SQLite et tests HTTP des recherches, filtres, tris et résultats vides | J'ai relu et adapté les routes et les vues, puis vérifié les comportements dans l'application |
 | 4 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la protection des formulaires : CSRF, erreurs serveur, saisies conservées et double envoi | PHP lint et tests HTTP avec jeton valide, absent ou incorrect | J'ai vérifié les formulaires, ajusté les validations et intégré les champs CSRF |
+| 5 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de `deleted_at`, de la corbeille, des restaurations et des suppressions définitives | PHP lint, reconstruction SQLite et vérifications des données liées | J'ai relu les règles de blocage, adapté les requêtes aux suppressions logiques et testé les changements |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -260,6 +265,7 @@ Une ligne par séance de travail.
 | 2026-12-14 | ≈ 2 h | Étape 2 niveau 2 : commandes à plusieurs lignes, prix unitaires, total recalculé, statuts, droits, détail et annulation | Étape 3 : tri, recherche et filtres | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 3 niveau 2 : tri serveur, recherche différée, filtres, paramètres dans l'adresse et messages sans résultat | Étape 4 : formulaires complets | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 4 niveau 2 : validation renforcée, saisies conservées, protection CSRF et double envoi | Étape 5 : suppression logique | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 5 niveau 2 : colonnes `deleted_at`, corbeille administrateur, restauration et suppressions définitives contrôlées | Étape 6 : tableau de bord | Aucun |
 
 ---
 
