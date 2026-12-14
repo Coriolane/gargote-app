@@ -67,4 +67,5 @@ Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri
 - Le rôle reste protégé côté serveur et ne peut pas être modifié depuis le profil
 - Fil d'Ariane, retours de navigation, états vides explicites et messages accessibles
 - Charte visuelle documentée dans `docs/charte.md`
+- Journal des actions sensibles consultable par l'administrateur
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

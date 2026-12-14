@@ -55,6 +55,7 @@
         <a href="/commandes">Commandes</a>
         <?php if ($utilisateur['role'] === 'administrateur'): ?>
             <a href="/corbeille">Corbeille</a>
+            <a href="/journal">Journal</a>
         <?php endif; ?>
         <span style="color:#fff; margin-right:16px;">
             <a href="/profil"><?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)</a>

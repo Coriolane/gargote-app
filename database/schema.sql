@@ -9,7 +9,30 @@ CREATE TABLE users (
     role          TEXT NOT NULL DEFAULT 'utilisateur'
                   CHECK (role IN ('utilisateur', 'gestionnaire', 'administrateur')),
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    deleted_at    TEXT
+    deleted_at    TEXT,
+    email_verified_at TEXT
+);
+
+-- Jetons temporaires pour la vérification d'e-mail
+CREATE TABLE email_verification_tokens (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at    TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Jetons temporaires pour la réinitialisation du mot de passe
+CREATE TABLE password_reset_tokens (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at    TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 -- Clients de la gargote
@@ -63,4 +86,38 @@ CREATE TABLE order_lines (
     unit_price INTEGER NOT NULL CHECK (unit_price >= 0),
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id)
+);
+
+-- Journal des actions sensibles visibles par l'administrateur
+CREATE TABLE action_logs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER,
+    action     TEXT NOT NULL,
+    entity     TEXT NOT NULL,
+    entity_id  INTEGER,
+    details    TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+-- Historique des changements de statut des commandes
+CREATE TABLE order_status_history (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id   INTEGER NOT NULL,
+    user_id    INTEGER,
+    old_status TEXT,
+    new_status TEXT NOT NULL,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+-- Préférences persistantes de chaque utilisateur
+CREATE TABLE user_preferences (
+    user_id            INTEGER PRIMARY KEY,
+    language           TEXT NOT NULL DEFAULT 'fr'
+                       CHECK (language IN ('fr', 'mg')),
+    notifications_enabled INTEGER NOT NULL DEFAULT 1
+                       CHECK (notifications_enabled IN (0, 1)),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );

@@ -219,23 +219,23 @@ Test extérieur restant à réaliser avant le rendu : une personne hors du binô
 # Étape 10 : Jalon final et démonstration
 
 - [x] Dépôt Git propre, avec un historique de commits lisible
-- [x] `README` à jour (in#stallation, lancement, comptes de démonstration)
+- [x] `README` à jour (installation, lancement, comptes de démonstration)
 - [x] `schema.sql` et `seed.sql` à jour
 - [x] Maquettes et charte ajoutées au dépôt
 - [ ] Note de recherche complète, sources incluses
 
 **Scénario de démonstration réalisé sans erreur :**
 
-- [ ] S'inscrire, puis se connecter
-- [ ] Créer un client avec une erreur volontaire dans le formulaire, puis la corriger
-- [ ] Créer une commande de deux lignes pour ce client
-- [ ] Filtrer et trier la liste des commandes, puis ouvrir le détail de l'une d'elles
-- [ ] Tenter une action interdite avec un compte utilisateur et obtenir un refus clair
-- [ ] Supprimer un élément avec confirmation et vérifier le comportement des données liées
-- [ ] Consulter le tableau de bord et vérifier la cohérence des totaux avec les listes
-- [ ] Changer son mot de passe en saisissant l'ancien
+- [x] S'inscrire, puis se connecter
+- [x] Créer un client avec une erreur volontaire dans le formulaire, puis la corriger
+- [x] Créer une commande de deux lignes pour ce client
+- [x] Filtrer et trier la liste des commandes, puis ouvrir le détail de l'une d'elles
+- [x] Tenter une action interdite avec un compte utilisateur et obtenir un refus clair
+- [x] Supprimer un élément avec confirmation et vérifier le comportement des données liées
+- [x] Consulter le tableau de bord et vérifier la cohérence des totaux avec les listes
+- [x] Changer son mot de passe en saisissant l'ancien
 
-**Adresse du dernier commit : …**
+**Adresse du dernier commit :** https://github.com/Coriolane/gargote-app/commit/25b3457efc0933d720cb5e43f15438c5c7484a53
 
 ---
 
@@ -258,12 +258,10 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 10 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la préparation du jalon final : vérification du README, du dépôt, des scripts et des livrables | Base reconstruite, syntaxe PHP vérifiée, Git propre et historique des commits consulté | J'ai vérifié les livrables disponibles ; le scénario complet reste à réaliser par moi |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
-
-…
+L’IA avait proposé une modification du formulaire utilisant une syntaxe PHP incorrecte dans une propriété HTML. Le problème a été repéré grâce à php -l, qui a signalé une erreur de syntaxe ; le code a ensuite été corrigé, puis testé dans l’application.
 
 **Une notion comprise grâce à l'IA et expliquée ici avec les mots du binôme :**
-
-…
+Les jetons CSRF sont des valeurs secrètes ajoutées aux formulaires POST. Le serveur vérifie que la valeur envoyée correspond à celle enregistrée dans la session. Cette vérification empêche un autre site d’envoyer une action à notre place, tandis que la désactivation du bouton évite surtout les doubles clics.
 
 ---
 
@@ -289,17 +287,17 @@ Une ligne par séance de travail.
 
 | Membre | Principales contributions |
 |---|---|
-| Membre 1 (ETU 1) | … |
-| Membre 2 (ETU 2) | … |
+| Membre 1 (ETU 1) | Projet réalisé seul : dépôt GitHub, environnement PHP/Composer/SQLite, modèle de données, authentification, gestion des clients, produits, catégories et commandes, recherche, tri, filtres, formulaires, suppression logique, corbeille, tableau de bord, profil, navigation, design responsive, documentation, tests et suivi d'avancement |
+| Membre 2 (ETU 2) | N/A (travail en solo) |
 
 ---
 
 ## Bilan du binôme
 
-**Points réussis :** …
+**Points réussis :** Application complète jusqu'au niveau 2 : clients, produits, catégories, commandes à plusieurs lignes, authentification par rôles, recherche, tri, filtres, formulaires validés, protection CSRF, suppression logique, corbeille, tableau de bord, profil et interface responsive. Les droits sont contrôlés côté serveur et les actions principales ont été testées avec les comptes de démonstration.
 
-**Difficultés principales du projet :** …
+**Difficultés principales du projet :** Comprendre l'organisation des routes FlightPHP, protéger les formulaires avec les sessions et les jetons CSRF, gérer les relations entre les tables et les données liées, écrire des requêtes SQLite dynamiques sans perdre les paramètres de tri ou de filtre, puis conserver les règles de droits selon chaque rôle.
 
-**Notions apprises sur les fondamentaux du web (routes, données envoyées, accès à la base) :** …
+**Notions apprises sur les fondamentaux du web (routes, données envoyées, accès à la base) :** Une route relie une méthode HTTP et une adresse à une fonction FlightPHP. Les données POST arrivent côté serveur et doivent être validées, échappées et vérifiées avec des jetons CSRF. PDO permet d'accéder à SQLite avec des requêtes préparées pour éviter les injections SQL. Les sessions gardent l'identité et le rôle de l'utilisateur pendant plusieurs requêtes.
 
-**Points à reprendre avec l'enseignant :** …
+**Points à reprendre avec l'enseignant :** Gestion fine des contraintes sur les données liées et limitation des tentatives de connexion.

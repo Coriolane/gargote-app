@@ -196,10 +196,40 @@ function statutCommandeFrancais(string $statut): string
     ][$statut] ?? $statut;
 }
 
+function journaliser(string $action, string $entite, ?int $entiteId = null, ?string $details = null): void
+{
+    $utilisateur = $_SESSION['user'] ?? null;
+    $stmt = Flight::db()->prepare(
+        'INSERT INTO action_logs (user_id, action, entity, entity_id, details)
+         VALUES (?, ?, ?, ?, ?)'
+    );
+    $stmt->execute([
+        $utilisateur ? (int) $utilisateur['id'] : null,
+        $action,
+        $entite,
+        $entiteId,
+        $details,
+    ]);
+}
+
 // Page 404 personnalisée
 Flight::map('notFound', function () {
     Flight::response()->status(404);
     afficher('erreurs/404', [], 'Page introuvable');
+});
+
+// Journal consultable uniquement par l'administrateur
+Flight::route('GET /journal', function () {
+    if (!exiger(['administrateur'])) return;
+
+    $stmt = Flight::db()->query(
+        'SELECT l.*, u.name AS user_name
+         FROM action_logs l
+         LEFT JOIN users u ON u.id = l.user_id
+         ORDER BY l.created_at DESC, l.id DESC
+         LIMIT 200'
+    );
+    afficher('journal/liste', ['actions' => $stmt->fetchAll()], 'Journal des actions');
 });
 
 // Tableau de bord réservé au gestionnaire et à l'administrateur
@@ -313,6 +343,7 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/restaurer', function ($
     }
     $stmt = Flight::db()->prepare("UPDATE $table SET deleted_at = NULL WHERE id = ?");
     $stmt->execute([$id]);
+    journaliser('restauration', $entite, (int) $id, 'Restauration depuis la corbeille');
     messageFlash('Élément restauré.');
     Flight::redirect('/corbeille');
 });
@@ -329,6 +360,7 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/supprimer', function ($
                 messageFlash('Impossible : ce client a encore des commandes actives.');
             } else {
                 $db->prepare("DELETE FROM customers WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
+                journaliser('suppression_definitive', 'clients', (int) $id, 'Suppression définitive depuis la corbeille');
                 messageFlash('Client supprimé définitivement.');
             }
         } elseif ($entite === 'produits') {
@@ -338,10 +370,12 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/supprimer', function ($
                 messageFlash('Impossible : ce produit apparaît dans une commande.');
             } else {
                 $db->prepare("DELETE FROM products WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
+                journaliser('suppression_definitive', 'produits', (int) $id, 'Suppression définitive depuis la corbeille');
                 messageFlash('Produit supprimé définitivement.');
             }
         } elseif ($entite === 'commandes') {
             $db->prepare("DELETE FROM orders WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
+            journaliser('suppression_definitive', 'commandes', (int) $id, 'Suppression définitive depuis la corbeille');
             messageFlash('Commande supprimée définitivement.');
         } else {
             Flight::notFound();
