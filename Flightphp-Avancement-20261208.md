@@ -37,7 +37,7 @@
 | # | Étape | Statut | Date de fin |
 |---|---|---|---|
 | 1 | Produits et catégories | Terminé | 2026-12-12 |
-| 2 | Commandes et lignes de commande | À faire | … |
+| 2 | Commandes et lignes de commande | Terminé | 2026-12-14 |
 | 3 | Tri, recherche et filtres | À faire | … |
 | 4 | Formulaires complets | À faire | … |
 | 5 | Suppression logique et suppression définitive | À faire | … |
@@ -71,22 +71,24 @@ Le prix est stocké en `INTEGER` en Ar avec une contrainte `price >= 0`. Le cham
 
 | Fonction | Fait | Date | Réalisé par (ETU 1, ETU 2 ou les deux) |
 |---|---|---|---|
-| Tables `Order` et `OrderLine` ajoutées au schéma | [ ] | … | … |
-| Création d'une commande avec plusieurs lignes | [ ] | … | … |
-| Prix unitaire copié dans la ligne (`unit_price`) | [ ] | … | … |
-| Total de la commande recalculé à chaque modification des lignes | [ ] | … | … |
-| Statuts (draft, validated, delivered, cancelled) et changements de statut | [ ] | … | … |
-| Liste et détail d'une commande avec le client et les lignes | [ ] | … | … |
-| Un utilisateur ne modifie que ses propres commandes | [ ] | … | … |
-| Annulation d'une commande par le gestionnaire | [ ] | … | … |
+| Tables `Order` et `OrderLine` ajoutées au schéma | [x] | 2026-12-14 | ETU003392 |
+| Création d'une commande avec plusieurs lignes | [x] | 2026-12-14 | ETU003392 |
+| Prix unitaire copié dans la ligne (`unit_price`) | [x] | 2026-12-14 | ETU003392 |
+| Total de la commande recalculé à chaque modification des lignes | [x] | 2026-12-14 | ETU003392 |
+| Statuts (draft, validated, delivered, cancelled) et changements de statut | [x] | 2026-12-14 | ETU003392 |
+| Liste et détail d'une commande avec le client et les lignes | [x] | 2026-12-14 | ETU003392 |
+| Un utilisateur ne modifie que ses propres commandes | [x] | 2026-12-14 | ETU003392 |
+| Annulation d'une commande par le gestionnaire | [x] | 2026-12-14 | ETU003392 |
 
 **Explication en 3 lignes : comment le total d'une commande est calculé et pourquoi le prix unitaire est copié :**
 
-…
+Le total n'est pas stocké : il est calculé à l'affichage par la somme de `quantity * unit_price` sur les lignes de la commande, donc il est toujours à jour après une modification. À la création d'une ligne, `unit_price` copie le prix du produit à cet instant, pour que les anciennes commandes gardent leur total même si le catalogue change. Les lignes déjà enregistrées conservent leur prix d'origine ; seules les nouvelles lignes prennent le prix courant.
 
 **Test réalisé pour vérifier la règle des droits (exemple : un utilisateur ouvre la commande d'un autre) et résultat :**
 
-…
+Connecté en `utilisateur`, la liste n'affiche que mes propres commandes, et l'ouverture directe par l'adresse de la commande d'un autre utilisateur renvoie une page 403. Le gestionnaire peut consulter toutes les commandes, modifier les lignes et annuler une commande. Le droit de modification est contrôlé côté serveur, pas seulement par l'affichage des boutons.
+
+**Règles et points ouverts :** Les statuts sont `draft`, `validated`, `delivered` et `cancelled`. La commande et ses lignes sont enregistrés ensemble dans une transaction. Point ouvert : le stock des produits n'est pas encore décrémenté par une commande.
 
 ---
 
@@ -227,6 +229,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 |---|---|---|---|---|
 | 1 | Claude | Relecture de l'étape 1 et proposition de tests | Tests manuels refaits par moi sur l'application | Aucune modification du code |
 | 1 | GitHub Copilot (Copilot SDK dans VS Code) | Accompagnement pour ajouter les produits et catégories (schéma, routes, vues, validation) | Vérifications techniques avec l'aide de Copilot, puis relecture et tests manuels par moi | J'ai relu et validé les changements ; le code a été adapté au projet |
+| 2 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'implémentation des commandes : schéma des statuts, création multi-lignes, détails, droits et annulation | PHP lint, reconstruction SQLite et tests HTTP manuels des créations, totaux, accès 403 et annulation | Les propositions ont été relues, intégrées au projet et testés par moi |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -245,6 +248,7 @@ Une ligne par séance de travail.
 | Date | Durée | Réalisé | Reste à faire | Blocages |
 |---|---|---|---|---|
 | 2026-12-12 | ≈ 1 h | Étape 1 niveau 2 : schéma, données de démonstration, liste, détail, création/modification des produits, droits et suivi | Étapes suivantes du niveau 2 | Aucun |
+| 2026-12-14 | ≈ 2 h | Étape 2 niveau 2 : commandes à plusieurs lignes, prix unitaires, total recalculé, statuts, droits, détail et annulation | Étape 3 : tri, recherche et filtres | Aucun |
 
 ---
 

@@ -134,6 +134,37 @@ function trouverClient(string $id): ?array
     return $stmt->fetch() ?: null;
 }
 
+function trouverCommande(string $id): ?array
+{
+    $stmt = Flight::db()->prepare(
+        'SELECT o.*, c.name AS customer_name, u.name AS user_name
+         FROM orders o
+         JOIN customers c ON c.id = o.customer_id
+         JOIN users u ON u.id = o.user_id
+         WHERE o.id = ?'
+    );
+    $stmt->execute([$id]);
+    return $stmt->fetch() ?: null;
+}
+
+function peutModifierCommande(array $commande): bool
+{
+    $utilisateur = $_SESSION['user'] ?? null;
+    if (!$utilisateur) return false;
+    return in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)
+        || (int) $commande['user_id'] === (int) $utilisateur['id'];
+}
+
+function statutCommandeFrancais(string $statut): string
+{
+    return [
+        'draft' => 'Brouillon',
+        'validated' => 'Validée',
+        'delivered' => 'Livrée',
+        'cancelled' => 'Annulée',
+    ][$statut] ?? $statut;
+}
+
 // Page 404 personnalisée
 Flight::map('notFound', function () {
     Flight::response()->status(404);
@@ -273,6 +304,349 @@ Flight::route('POST /produits/@id:[0-9]+/modifier', function ($id) {
 
     messageFlash('Produit modifié avec succès.');
     Flight::redirect("/produits/$id");
+});
+
+// Liste des commandes
+Flight::route('GET /commandes', function () {
+    if (!exiger(LECTURE)) return;
+
+    $db = Flight::db();
+    $utilisateur = $_SESSION['user'];
+    $params = [];
+    $where = '';
+
+    if (!in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)) {
+        $where = ' WHERE o.user_id = ?';
+        $params[] = (int) $utilisateur['id'];
+    }
+
+    $stmt = $db->prepare(
+        'SELECT o.id, o.status, o.created_at, c.name AS customer_name, u.name AS user_name,
+                COALESCE(SUM(l.quantity * l.unit_price), 0) AS total
+         FROM orders o
+         JOIN customers c ON c.id = o.customer_id
+         JOIN users u ON u.id = o.user_id
+         LEFT JOIN order_lines l ON l.order_id = o.id'
+        . $where
+        . ' GROUP BY o.id
+         ORDER BY o.created_at DESC, o.id DESC'
+    );
+    $stmt->execute($params);
+
+    afficher('commandes/liste', [
+        'commandes' => $stmt->fetchAll(),
+    ], 'Commandes');
+});
+
+// Formulaire de création d'une commande
+Flight::route('GET /commandes/nouveau', function () {
+    if (!exiger(ECRITURE)) return;
+
+    afficher('commandes/formulaire', [
+        'commande' => ['customer_id' => ''],
+        'lignes' => [['product_id' => '', 'quantity' => 1]],
+        'clients' => Flight::db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+        'produits' => Flight::db()->query(
+            'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
+             FROM products p JOIN categories c ON c.id = p.category_id
+             WHERE p.stock > 0 ORDER BY p.name'
+        )->fetchAll(),
+        'erreurs' => [],
+        'action' => '/commandes',
+        'titreForm' => 'Nouvelle commande',
+    ], 'Nouvelle commande');
+});
+
+Flight::route('POST /commandes', function () {
+    if (!exiger(ECRITURE)) return;
+
+    $post = Flight::request()->data->getData();
+    $customerId = (int) ($post['customer_id'] ?? 0);
+    $productIds = $post['product_id'] ?? [];
+    $quantities = $post['quantity'] ?? [];
+    $erreurs = [];
+
+    if (!trouverClient((string) $customerId)) {
+        $erreurs['customer_id'] = 'Choisissez un client valide.';
+    }
+    if (!is_array($productIds) || !is_array($quantities) || count($productIds) === 0) {
+        $erreurs['lignes'] = 'Ajoutez au moins une ligne à la commande.';
+    }
+
+    $lignesValides = [];
+    $db = Flight::db();
+    foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
+        $productId = (int) ($productIds[$index] ?? 0);
+        $quantity = (int) ($quantities[$index] ?? 0);
+        $stmt = $db->prepare(
+            'SELECT id, name, price, stock FROM products WHERE id = ?'
+        );
+        $stmt->execute([$productId]);
+        $produit = $stmt->fetch();
+
+        if (!$produit) {
+            $erreurs['lignes'] = 'Une ligne contient un produit invalide.';
+            continue;
+        }
+        if ($quantity <= 0) {
+            $erreurs['lignes'] = 'Chaque quantité doit être supérieure à zéro.';
+            continue;
+        }
+        if ($quantity > (int) $produit['stock']) {
+            $erreurs['lignes'] = 'La quantité demandée dépasse le stock disponible pour ' . $produit['name'] . '.';
+            continue;
+        }
+
+        $lignesValides[] = [
+            'product_id' => $productId,
+            'quantity' => $quantity,
+            'unit_price' => (int) $produit['price'],
+        ];
+    }
+
+    if ($erreurs) {
+        afficher('commandes/formulaire', [
+            'commande' => ['customer_id' => $customerId],
+            'lignes' => array_map(function ($index) use ($productIds, $quantities) {
+                return [
+                    'product_id' => $productIds[$index] ?? '',
+                    'quantity' => $quantities[$index] ?? 1,
+                ];
+            }, array_keys(is_array($productIds) ? $productIds : [])),
+            'clients' => $db->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+            'produits' => $db->query(
+                'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
+                 FROM products p JOIN categories c ON c.id = p.category_id
+                 WHERE p.stock > 0 ORDER BY p.name'
+            )->fetchAll(),
+            'erreurs' => $erreurs,
+            'action' => '/commandes',
+            'titreForm' => 'Nouvelle commande',
+        ], 'Nouvelle commande');
+        return;
+    }
+
+    try {
+        $db->beginTransaction();
+        $stmt = $db->prepare(
+            'INSERT INTO orders (customer_id, user_id, status) VALUES (?, ?, ?)'
+        );
+        $stmt->execute([
+            $customerId,
+            (int) $_SESSION['user']['id'],
+            'draft',
+        ]);
+        $orderId = (int) $db->lastInsertId();
+
+        $stmt = $db->prepare(
+            'INSERT INTO order_lines (order_id, product_id, quantity, unit_price)
+             VALUES (?, ?, ?, ?)'
+        );
+        foreach ($lignesValides as $ligne) {
+            $stmt->execute([
+                $orderId,
+                $ligne['product_id'],
+                $ligne['quantity'],
+                $ligne['unit_price'],
+            ]);
+        }
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        messageFlash("Impossible de créer la commande.");
+        Flight::redirect('/commandes/nouveau');
+        return;
+    }
+
+    messageFlash('Commande créée avec succès.');
+    Flight::redirect("/commandes/$orderId");
+});
+
+// Détail d'une commande
+Flight::route('GET /commandes/@id:[0-9]+', function ($id) {
+    if (!exiger(LECTURE)) return;
+
+    $commande = trouverCommande($id);
+    if (!$commande) {
+        Flight::notFound();
+        return;
+    }
+    $utilisateur = $_SESSION['user'];
+    if (!in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)
+        && (int) $commande['user_id'] !== (int) $utilisateur['id']) {
+        Flight::response()->status(403);
+        afficher('erreurs/403', [], 'Accès interdit');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare(
+        'SELECT l.*, p.name AS product_name
+         FROM order_lines l JOIN products p ON p.id = l.product_id
+         WHERE l.order_id = ? ORDER BY l.id'
+    );
+    $stmt->execute([$id]);
+
+    afficher('commandes/detail', [
+        'commande' => $commande,
+        'lignes' => $stmt->fetchAll(),
+    ], 'Commande #' . $id);
+});
+
+// Modification des lignes d'une commande
+Flight::route('GET /commandes/@id:[0-9]+/modifier', function ($id) {
+    if (!exiger(ECRITURE)) return;
+
+    $commande = trouverCommande($id);
+    if (!$commande) {
+        Flight::notFound();
+        return;
+    }
+    if (!peutModifierCommande($commande) || in_array($commande['status'], ['delivered', 'cancelled'], true)) {
+        Flight::response()->status(403);
+        afficher('erreurs/403', [], 'Accès interdit');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare('SELECT product_id, quantity FROM order_lines WHERE order_id = ? ORDER BY id');
+    $stmt->execute([$id]);
+
+    afficher('commandes/formulaire', [
+        'commande' => ['customer_id' => $commande['customer_id']],
+        'lignes' => $stmt->fetchAll(),
+        'clients' => Flight::db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+        'produits' => Flight::db()->query(
+            'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
+             FROM products p JOIN categories c ON c.id = p.category_id
+             ORDER BY p.name'
+        )->fetchAll(),
+        'erreurs' => [],
+        'action' => "/commandes/$id/modifier",
+        'titreForm' => 'Modifier la commande #' . $id,
+        'modifiableClient' => false,
+    ], 'Modifier la commande #' . $id);
+});
+
+Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
+    if (!exiger(ECRITURE)) return;
+
+    $commande = trouverCommande($id);
+    if (!$commande) {
+        Flight::notFound();
+        return;
+    }
+    if (!peutModifierCommande($commande) || in_array($commande['status'], ['delivered', 'cancelled'], true)) {
+        Flight::response()->status(403);
+        afficher('erreurs/403', [], 'Accès interdit');
+        return;
+    }
+
+    $post = Flight::request()->data->getData();
+    $productIds = $post['product_id'] ?? [];
+    $quantities = $post['quantity'] ?? [];
+    $lignesValides = [];
+    $erreurs = [];
+    $db = Flight::db();
+
+    if (!is_array($productIds) || count($productIds) === 0) {
+        $erreurs['lignes'] = 'Ajoutez au moins une ligne à la commande.';
+    }
+    foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
+        $productId = (int) ($productIds[$index] ?? 0);
+        $quantity = (int) ($quantities[$index] ?? 0);
+        $stmt = $db->prepare('SELECT id, name, price, stock FROM products WHERE id = ?');
+        $stmt->execute([$productId]);
+        $produit = $stmt->fetch();
+        if (!$produit) {
+            $erreurs['lignes'] = 'Une ligne contient un produit invalide.';
+        } elseif ($quantity <= 0) {
+            $erreurs['lignes'] = 'Chaque quantité doit être supérieure à zéro.';
+        } elseif ($quantity > (int) $produit['stock']) {
+            $erreurs['lignes'] = 'La quantité demandée dépasse le stock disponible pour ' . $produit['name'] . '.';
+        } else {
+            $lignesValides[] = [$productId, $quantity, (int) $produit['price']];
+        }
+    }
+
+    if ($erreurs) {
+        afficher('commandes/formulaire', [
+            'commande' => ['customer_id' => $commande['customer_id']],
+            'lignes' => array_map(function ($index) use ($productIds, $quantities) {
+                return ['product_id' => $productIds[$index] ?? '', 'quantity' => $quantities[$index] ?? 1];
+            }, array_keys(is_array($productIds) ? $productIds : [])),
+            'clients' => $db->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+            'produits' => $db->query('SELECT p.id, p.name, p.price, p.stock, c.name AS category_name FROM products p JOIN categories c ON c.id = p.category_id ORDER BY p.name')->fetchAll(),
+            'erreurs' => $erreurs,
+            'action' => "/commandes/$id/modifier",
+            'titreForm' => 'Modifier la commande #' . $id,
+            'modifiableClient' => false,
+        ], 'Modifier la commande #' . $id);
+        return;
+    }
+
+    try {
+        $db->beginTransaction();
+        $db->prepare('DELETE FROM order_lines WHERE order_id = ?')->execute([$id]);
+        $stmt = $db->prepare(
+            'INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)'
+        );
+        foreach ($lignesValides as [$productId, $quantity, $unitPrice]) {
+            $stmt->execute([$id, $productId, $quantity, $unitPrice]);
+        }
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        messageFlash('Impossible de modifier la commande.');
+        Flight::redirect("/commandes/$id");
+        return;
+    }
+
+    messageFlash('Commande modifiée. Le total a été recalculé.');
+    Flight::redirect("/commandes/$id");
+});
+
+// Changement de statut
+Flight::route('POST /commandes/@id:[0-9]+/statut', function ($id) {
+    if (!exiger(LECTURE)) return;
+
+    $commande = trouverCommande($id);
+    if (!$commande) {
+        Flight::notFound();
+        return;
+    }
+
+    $statut = trim(Flight::request()->data->getData()['status'] ?? '');
+    $utilisateur = $_SESSION['user'];
+    $autorise = in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)
+        || ((int) $commande['user_id'] === (int) $utilisateur['id'] && $statut === 'validated');
+
+    if (!$autorise || !in_array($statut, ['draft', 'validated', 'delivered', 'cancelled'], true)) {
+        Flight::response()->status(403);
+        afficher('erreurs/403', [], 'Accès interdit');
+        return;
+    }
+    if ($statut === 'cancelled' && $utilisateur['role'] !== 'gestionnaire') {
+        Flight::response()->status(403);
+        afficher('erreurs/403', [], 'Accès interdit');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare('UPDATE orders SET status = ? WHERE id = ?');
+    $stmt->execute([$statut, $id]);
+    messageFlash('Statut de la commande mis à jour.');
+    Flight::redirect("/commandes/$id");
+});
+
+// Annulation réservée au gestionnaire
+Flight::route('POST /commandes/@id:[0-9]+/annuler', function ($id) {
+    if (!exiger(['gestionnaire'])) return;
+    if (!trouverCommande($id)) {
+        Flight::notFound();
+        return;
+    }
+    $stmt = Flight::db()->prepare('UPDATE orders SET status = ? WHERE id = ?');
+    $stmt->execute(['cancelled', $id]);
+    messageFlash('Commande annulée.');
+    Flight::redirect("/commandes/$id");
 });
 
 // Liste des clients avec pagination côté serveur

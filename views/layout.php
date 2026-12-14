@@ -27,6 +27,7 @@ input[type=number], select { padding: 6px; width: 300px; max-width: 100%; }
     <?php if ($utilisateur): ?>
         <a href="/clients">Clients</a>
         <a href="/produits">Produits</a>
+        <a href="/commandes">Commandes</a>
         <span style="color:#fff; margin-right:16px;">
             <?= e($utilisateur['name']) ?> (<?= e($utilisateur['role']) ?>)
         </span>

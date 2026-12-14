@@ -22,8 +22,8 @@ INSERT INTO products (name, price, stock, category_id) VALUES
 
 -- Commandes saisies par l'utilisateur n°3 (créé dans init.php)
 INSERT INTO orders (customer_id, user_id, status, created_at) VALUES
-    (1, 3, 'servie',   datetime('now', '-2 hours')),
-    (2, 3, 'en_cours', datetime('now', '-1 hour'));
+    (1, 3, 'delivered', datetime('now', '-2 hours')),
+    (2, 3, 'draft',     datetime('now', '-1 hour'));
 
 INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES
     (1, 2, 2, 8000),

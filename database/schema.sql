@@ -41,8 +41,8 @@ CREATE TABLE orders (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     customer_id INTEGER NOT NULL,
     user_id     INTEGER NOT NULL,
-    status      TEXT NOT NULL DEFAULT 'en_cours'
-                CHECK (status IN ('en_cours', 'servie', 'annulee')),
+    status      TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'validated', 'delivered', 'cancelled')),
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (customer_id) REFERENCES customers(id),
     FOREIGN KEY (user_id) REFERENCES users(id)
