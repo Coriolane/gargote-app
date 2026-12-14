@@ -3,7 +3,7 @@
 
 <h2>Clients</h2>
 <?php if (!$clients): ?>
-    <p class="vide">Aucun client supprimé.</p>
+    <p class="vide">Aucun client supprimé. Revenez aux clients actifs depuis le menu.</p>
 <?php else: ?>
     <table>
         <tr><th>Nom</th><th>Supprimé le</th><th>Actions</th></tr>

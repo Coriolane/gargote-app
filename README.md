@@ -65,4 +65,5 @@ Niveau 2 en cours : gestion des produits, catégories, commandes, recherche, tri
 - Profil utilisateur pour modifier le nom et l'e-mail
 - Changement de mot de passe avec vérification de l'ancien mot de passe
 - Le rôle reste protégé côté serveur et ne peut pas être modifié depuis le profil
+- Fil d'Ariane, retours de navigation, états vides explicites et messages accessibles
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

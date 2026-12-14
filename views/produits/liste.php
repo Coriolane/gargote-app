@@ -15,12 +15,12 @@
     <button type="submit">Filtrer</button>
 </form>
 
-<?php if ($utilisateur['role'] === 'gestionnaire'): ?>
+<?php if (in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)): ?>
     <p><a href="/produits/nouveau">+ Nouveau produit</a></p>
 <?php endif; ?>
 
 <?php if (!$produits): ?>
-    <p class="vide">Aucun produit ne correspond aux critères.</p>
+    <p class="vide">Aucun produit ne correspond aux critères. Modifiez la catégorie ou la recherche.</p>
 <?php else: ?>
     <table>
         <tr>

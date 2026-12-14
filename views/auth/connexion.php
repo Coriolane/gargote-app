@@ -1,7 +1,7 @@
 <h1>Connexion</h1>
 
 <?php if ($erreur): ?>
-    <p class="erreur"><?= e($erreur) ?></p>
+    <p class="erreur" role="alert"><strong>!</strong> <?= e($erreur) ?></p>
 <?php endif; ?>
 
 <form method="post" action="/connexion">

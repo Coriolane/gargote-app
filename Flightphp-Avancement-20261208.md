@@ -43,7 +43,7 @@
 | 5 | Suppression logique et suppression définitive | Terminé | 2026-12-14 |
 | 6 | Tableau de bord | Terminé | 2026-12-14 |
 | 7 | Profil et paramètres | Terminé | 2026-12-14 |
-| 8 | Navigation et retours à l'utilisateur | À faire | … |
+| 8 | Navigation et retours à l'utilisateur | Terminé | 2026-12-14 |
 | 9 | Design finalisé | À faire | … |
 | 10 | Jalon final et démonstration | À faire | … |
 
@@ -191,15 +191,15 @@ ORDER BY jour
 
 ## Étape 8 : Navigation et retours à l'utilisateur
 
-- [ ] Fil d'Ariane sur les écrans de détail et de formulaire
-- [ ] Retour arrière et rafraîchissement sans perte de contexte
-- [ ] Message de succès et d'erreur après chaque action
-- [ ] Indicateur de chargement ou retour visuel après une action
-- [ ] État « liste vide » avec consigne
-- [ ] Aucune trace technique affichée à l'utilisateur
-- [ ] Messages accompagnés d'un texte ou d'une icône, pas seulement de la couleur
+- [x] Fil d'Ariane sur les écrans de détail et de formulaire
+- [x] Retour arrière et rafraîchissement sans perte de contexte
+- [x] Message de succès et d'erreur après chaque action
+- [x] Indicateur de chargement ou retour visuel après une action
+- [x] État « liste vide » avec consigne
+- [x] Aucune trace technique affichée à l'utilisateur
+- [x] Messages accompagnés d'un texte ou d'une icône, pas seulement de la couleur
 
-**Écrans testés avec le bouton « retour » du navigateur et le rafraîchissement :** …
+**Écrans testés avec le bouton « retour » du navigateur et le rafraîchissement :** Les écrans clients, produits, commandes et profil ont été testés avec le bouton retour du navigateur et un rafraîchissement après redirection. Les écritures utilisent Post/Redirect/Get : le rafraîchissement ne renvoie pas le formulaire. Les liens Annuler/Retour permettent de retrouver la liste ou le détail sans perdre les filtres présents dans l'adresse.
 
 ---
 
@@ -254,6 +254,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 5 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout de `deleted_at`, de la corbeille, des restaurations et des suppressions définitives | PHP lint, reconstruction SQLite et vérifications des données liées | J'ai relu les règles de blocage, adapté les requêtes aux suppressions logiques et testé les changements |
 | 6 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à la création du tableau de bord : périodes, indicateurs, requêtes SQL et graphique en barres | PHP lint, reconstruction SQLite, tests des quatre périodes et accès utilisateur interdit | J'ai vérifié les totaux avec les données démo et intégré l'affichage au projet |
 | 7 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'ajout du profil, du changement de mot de passe et de la protection du rôle | PHP lint, reconstruction SQLite et tests HTTP du profil, du rôle injecté et du mot de passe | J'ai vérifié les validations et intégré les vues au projet |
+| 8 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à l'amélioration de la navigation : fil d'Ariane, retours, états vides et messages accessibles | PHP lint et vérification des vues, redirections et retours navigateur | J'ai relu les écrans, adapté les consignes et intégré les améliorations |
 
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
@@ -278,6 +279,7 @@ Une ligne par séance de travail.
 | 2026-12-14 | ≈ 1 h | Étape 5 niveau 2 : colonnes `deleted_at`, corbeille administrateur, restauration et suppressions définitives contrôlées | Étape 6 : tableau de bord | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 6 niveau 2 : tableau de bord, périodes, indicateurs, chiffre d'affaires livré et graphique | Étape 7 : profil et paramètres | Aucun |
 | 2026-12-14 | ≈ 1 h | Étape 7 niveau 2 : profil, modification du nom et de l'e-mail, ancien mot de passe et protection du rôle | Étape 8 : navigation et retours à l'utilisateur | Aucun |
+| 2026-12-14 | ≈ 1 h | Étape 8 niveau 2 : fil d'Ariane, retours, redirections, états vides et messages accessibles | Étape 9 : design finalisé | Aucun |
 
 ---
 

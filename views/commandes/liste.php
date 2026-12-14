@@ -20,7 +20,7 @@
 <?php endif; ?>
 
 <?php if (!$commandes): ?>
-    <p class="vide">Aucune commande ne correspond aux critères.</p>
+    <p class="vide">Aucune commande ne correspond aux critères. Changez le statut, la date ou la recherche.</p>
 <?php else: ?>
     <table>
         <tr>

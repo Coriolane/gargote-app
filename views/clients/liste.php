@@ -10,7 +10,7 @@
     <p><a href="/clients/nouveau">+ Nouveau client</a></p>
 <?php endif; ?>
 <?php if ($total === 0): ?>
-    <p class="vide">Aucun client ne correspond aux critères.</p>
+    <p class="vide">Aucun client ne correspond aux critères. Modifiez la recherche ou effacez les filtres.</p>
 <?php else: ?>
     <table>
         <tr>

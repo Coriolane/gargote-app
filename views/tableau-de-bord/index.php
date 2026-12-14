@@ -32,7 +32,7 @@
 
 <h2>Évolution du chiffre d'affaires livré</h2>
 <?php if (!$evolution): ?>
-    <p class="vide">Aucune commande livrée pendant cette période.</p>
+    <p class="vide">Aucune commande livrée pendant cette période. Choisissez une autre période.</p>
 <?php else:
     $maximum = 1;
     foreach ($evolution as $point) {
