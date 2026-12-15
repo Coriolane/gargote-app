@@ -160,7 +160,7 @@ Le changement d'adresse e-mail après inscription n'est pas traité par une conf
 - [x] `schema.sql` et `seed.sql` à jour
 - [x] Les trois fonctions (mot de passe oublié, vérification de l'e-mail, journal) présentables en démonstration simulée
 
-**Adresse du dernier commit connu :** https://github.com/Coriolane/gargote-app/commit/4d83de8
+**Adresse du dernier commit connu :** https://github.com/Coriolane/gargote-app/commit/3cb77ac
 
 ---
 
