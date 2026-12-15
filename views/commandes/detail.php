@@ -36,6 +36,50 @@ foreach ($lignes as $ligne) {
 
 <p><strong>Total : <?= number_format($total, 0, ',', ' ') ?> Ar</strong></p>
 
+<h2>Historique des statuts</h2>
+<?php if (!$historiqueStatuts): ?>
+    <p class="vide">Aucun changement de statut enregistré.</p>
+<?php else: ?>
+    <table>
+        <tr>
+            <th>Ancien statut</th>
+            <th>Nouveau statut</th>
+            <th>Utilisateur</th>
+            <th>Date</th>
+        </tr>
+        <?php foreach ($historiqueStatuts as $historique): ?>
+            <tr>
+                <td><?= e($historique['old_status'] ? statutCommandeFrancais($historique['old_status']) : 'Création') ?></td>
+                <td><?= e(statutCommandeFrancais($historique['new_status'])) ?></td>
+                <td><?= e($historique['user_name'] ?? 'Système') ?></td>
+                <td><?= e($historique['changed_at']) ?></td>
+            </tr>
+        <?php endforeach; ?>
+    </table>
+<?php endif; ?>
+
+<?php if (in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)): ?>
+    <form method="post" action="/commandes/<?= (int) $commande['id'] ?>/statut">
+        <?= champCsrf() ?>
+        <label for="status">Changer le statut</label>
+        <select id="status" name="status" required>
+            <?php foreach (['draft', 'validated', 'delivered', ($utilisateur['role'] === 'gestionnaire' ? 'cancelled' : '')] as $statut): ?>
+                <?php if ($statut === '') continue; ?>
+                <option value="<?= e($statut) ?>" <?= $commande['status'] === $statut ? 'selected' : '' ?>>
+                    <?= e(statutCommandeFrancais($statut)) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+        <button type="submit">Mettre à jour</button>
+    </form>
+<?php elseif ($utilisateur['role'] === 'utilisateur' && $commande['status'] === 'draft'): ?>
+    <form method="post" action="/commandes/<?= (int) $commande['id'] ?>/statut">
+        <?= champCsrf() ?>
+        <input type="hidden" name="status" value="validated">
+        <button type="submit">Valider la commande</button>
+    </form>
+<?php endif; ?>
+
 <?php if (peutModifierCommande($commande) && !in_array($commande['status'], ['delivered', 'cancelled'], true)): ?>
     <p><a href="/commandes/<?= (int) $commande['id'] ?>/modifier">Modifier les lignes</a></p>
 <?php endif; ?>

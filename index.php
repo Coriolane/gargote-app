@@ -318,6 +318,16 @@ function journaliser(string $action, string $entite, ?int $entiteId = null, ?str
     ]);
 }
 
+function creerJetonLong(): string
+{
+    return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+}
+
+function hashJeton(string $jeton): string
+{
+    return hash('sha256', $jeton);
+}
+
 // Page 404 personnalisée
 Flight::map('notFound', function () {
     Flight::response()->status(404);
@@ -328,14 +338,65 @@ Flight::map('notFound', function () {
 Flight::route('GET /journal', function () {
     if (!exiger(['administrateur'])) return;
 
-    $stmt = Flight::db()->query(
+    $query = Flight::request()->query;
+    $action = trim((string) ($query['action'] ?? ''));
+    $utilisateur = trim((string) ($query['utilisateur'] ?? ''));
+    $date = trim((string) ($query['date'] ?? ''));
+    $page = max(1, (int) ($query['page'] ?? 1));
+    $parPage = 20;
+
+    $where = [];
+    $params = [];
+    if ($action !== '') {
+        $where[] = 'l.action = ?';
+        $params[] = $action;
+    }
+    if ($utilisateur !== '') {
+        $where[] = 'u.name LIKE ?';
+        $params[] = '%' . $utilisateur . '%';
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $where[] = 'date(l.created_at) = date(?)';
+        $params[] = $date;
+    }
+    $sqlWhere = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+    $db = Flight::db();
+
+    $stmt = $db->prepare('SELECT COUNT(*) FROM action_logs l LEFT JOIN users u ON u.id = l.user_id' . $sqlWhere);
+    $stmt->execute($params);
+    $total = (int) $stmt->fetchColumn();
+    $nbPages = max(1, (int) ceil($total / $parPage));
+    $page = min($page, $nbPages);
+
+    $stmt = $db->prepare(
         'SELECT l.*, u.name AS user_name
          FROM action_logs l
-         LEFT JOIN users u ON u.id = l.user_id
-         ORDER BY l.created_at DESC, l.id DESC
-         LIMIT 200'
+         LEFT JOIN users u ON u.id = l.user_id'
+        . $sqlWhere
+        . ' ORDER BY l.created_at DESC, l.id DESC
+          LIMIT :limite OFFSET :decalage'
     );
-    afficher('journal/liste', ['actions' => $stmt->fetchAll()], 'Journal des actions');
+    foreach ($params as $index => $param) {
+        $stmt->bindValue($index + 1, $param);
+    }
+    $stmt->bindValue(':limite', $parPage, PDO::PARAM_INT);
+    $stmt->bindValue(':decalage', ($page - 1) * $parPage, PDO::PARAM_INT);
+    $stmt->execute();
+
+    $actionsDisponibles = $db->query(
+        'SELECT DISTINCT action FROM action_logs ORDER BY action'
+    )->fetchAll(PDO::FETCH_COLUMN);
+
+    afficher('journal/liste', [
+        'actions' => $stmt->fetchAll(),
+        'actionsDisponibles' => $actionsDisponibles,
+        'action' => $action,
+        'utilisateur' => $utilisateur,
+        'date' => $date,
+        'page' => $page,
+        'nbPages' => $nbPages,
+        'total' => $total,
+    ], 'Journal des actions');
 });
 
 // Tableau de bord réservé au gestionnaire et à l'administrateur
@@ -695,6 +756,7 @@ Flight::route('POST /produits/@id:[0-9]+/supprimer', function ($id) {
         'UPDATE products SET deleted_at = datetime("now") WHERE id = ? AND deleted_at IS NULL'
     );
     $stmt->execute([$id]);
+    journaliser('suppression_logique', 'produits', (int) $id, 'Produit déplacé dans la corbeille');
     messageFlash('Produit déplacé dans la corbeille.');
     Flight::redirect('/produits');
 });
@@ -914,6 +976,11 @@ Flight::route('POST /commandes', function () {
             'draft',
         ]);
         $orderId = (int) $db->lastInsertId();
+        $stmt = $db->prepare(
+            'INSERT INTO order_status_history (order_id, user_id, old_status, new_status)
+             VALUES (?, ?, NULL, ?)'
+        );
+        $stmt->execute([$orderId, (int) $_SESSION['user']['id'], 'draft']);
 
         $stmt = $db->prepare(
             'INSERT INTO order_lines (order_id, product_id, quantity, unit_price)
@@ -962,10 +1029,21 @@ Flight::route('GET /commandes/@id:[0-9]+', function ($id) {
          WHERE l.order_id = ? ORDER BY l.id'
     );
     $stmt->execute([$id]);
+    $lignes = $stmt->fetchAll();
+    $stmt = Flight::db()->prepare(
+        'SELECT h.*, u.name AS user_name
+         FROM order_status_history h
+         LEFT JOIN users u ON u.id = h.user_id
+         WHERE h.order_id = ?
+         ORDER BY h.changed_at ASC, h.id ASC'
+    );
+    $stmt->execute([$id]);
+    $historiqueStatuts = $stmt->fetchAll();
 
     afficher('commandes/detail', [
         'commande' => $commande,
-        'lignes' => $stmt->fetchAll(),
+        'lignes' => $lignes,
+        'historiqueStatuts' => $historiqueStatuts,
     ], 'Commande #' . $id);
 });
 
@@ -1076,7 +1154,6 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
         Flight::redirect("/commandes/$id");
         return;
     }
-
     messageFlash('Commande modifiée. Le total a été recalculé.');
     Flight::redirect("/commandes/$id");
 });
@@ -1107,8 +1184,34 @@ Flight::route('POST /commandes/@id:[0-9]+/statut', function ($id) {
         return;
     }
 
-    $stmt = Flight::db()->prepare('UPDATE orders SET status = ? WHERE id = ?');
-    $stmt->execute([$statut, $id]);
+    $db = Flight::db();
+    try {
+        $db->beginTransaction();
+        $stmt = $db->prepare(
+            'UPDATE orders SET status = ? WHERE id = ? AND status != ?'
+        );
+        $stmt->execute([$statut, $id, $statut]);
+        if ($stmt->rowCount() === 1) {
+            $stmt = $db->prepare(
+                'INSERT INTO order_status_history (order_id, user_id, old_status, new_status)
+                 VALUES (?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                (int) $id,
+                (int) $utilisateur['id'],
+                $commande['status'],
+                $statut,
+            ]);
+            journaliser('changement_statut', 'commandes', (int) $id,
+                $commande['status'] . ' -> ' . $statut);
+        }
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        messageFlash('Impossible de modifier le statut de la commande.');
+        Flight::redirect("/commandes/$id");
+        return;
+    }
     messageFlash('Statut de la commande mis à jour.');
     Flight::redirect("/commandes/$id");
 });
@@ -1116,12 +1219,35 @@ Flight::route('POST /commandes/@id:[0-9]+/statut', function ($id) {
 // Annulation réservée au gestionnaire
 Flight::route('POST /commandes/@id:[0-9]+/annuler', function ($id) {
     if (!exiger(['gestionnaire'])) return;
-    if (!trouverCommande($id)) {
+    $commande = trouverCommande($id);
+    if (!$commande) {
         Flight::notFound();
         return;
     }
-    $stmt = Flight::db()->prepare('UPDATE orders SET status = ? WHERE id = ?');
-    $stmt->execute(['cancelled', $id]);
+    $db = Flight::db();
+    try {
+        $db->beginTransaction();
+        $stmt = $db->prepare('UPDATE orders SET status = ? WHERE id = ?');
+        $stmt->execute(['cancelled', $id]);
+        $stmt = $db->prepare(
+            'INSERT INTO order_status_history (order_id, user_id, old_status, new_status)
+             VALUES (?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            (int) $id,
+            (int) $_SESSION['user']['id'],
+            $commande['status'],
+            'cancelled',
+        ]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        messageFlash('Impossible d’annuler la commande.');
+        Flight::redirect("/commandes/$id");
+        return;
+    }
+    journaliser('annulation', 'commandes', (int) $id,
+        $commande['status'] . ' -> cancelled');
     messageFlash('Commande annulée.');
     Flight::redirect("/commandes/$id");
 });
@@ -1137,6 +1263,7 @@ Flight::route('POST /commandes/@id:[0-9]+/supprimer', function ($id) {
         'UPDATE orders SET deleted_at = datetime("now") WHERE id = ? AND deleted_at IS NULL'
     );
     $stmt->execute([$id]);
+    journaliser('suppression_logique', 'commandes', (int) $id, 'Commande déplacée dans la corbeille');
     messageFlash('Commande déplacée dans la corbeille.');
     Flight::redirect('/commandes');
 });
@@ -1338,6 +1465,7 @@ if (!trouverClient($id)) { Flight::notFound(); return; }
         'UPDATE customers SET deleted_at = datetime("now") WHERE id = ? AND deleted_at IS NULL'
     );
     $stmt->execute([$id]);
+    journaliser('suppression_logique', 'clients', (int) $id, 'Client déplacé dans la corbeille');
 
     messageFlash('Client déplacé dans la corbeille.');
     Flight::redirect('/clients');
@@ -1406,14 +1534,22 @@ Flight::route('POST /inscription', function () {
         $userId = (int) $db->lastInsertId();
         $stmtPreferences = $db->prepare('INSERT INTO user_preferences (user_id) VALUES (?)');
         $stmtPreferences->execute([$userId]);
-        terminerSoumission($db, $submissionKey, '/connexion');
+        $jeton = creerJetonLong();
+        $stmt = $db->prepare(
+            'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+             VALUES (?, ?, datetime("now", "+24 hours"))'
+        );
+        $stmt->execute([$userId, hashJeton($jeton)]);
+        $urlVerification = '/verifier-email/' . rawurlencode($jeton);
+        $_SESSION['verification_link'] = $urlVerification;
+        terminerSoumission($db, $submissionKey, '/verification-en-attente');
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
         throw $exception;
     }
 
-    messageFlash('Compte créé. Vous pouvez vous connecter.');
-    Flight::redirect('/connexion');
+    messageFlash('Compte créé. Vérifiez votre adresse avec le lien affiché en démonstration.');
+    Flight::redirect('/verification-en-attente');
 });
 
 // --- Connexion ---
@@ -1433,7 +1569,15 @@ Flight::route('POST /connexion', function () {
 
     if (!$user || !password_verify($mdp, $user['password_hash'])) {
         // Même message dans les deux cas : on ne révèle pas si l'e-mail existe
+        journaliser('connexion_echec', 'auth', null, 'Adresse ou mot de passe incorrect');
         afficher('auth/connexion', ['email' => $mail, 'erreur' => 'E-mail ou mot de passe incorrect.'], 'Connexion');
+        return;
+    }
+    if ($user['email_verified_at'] === null) {
+        afficher('auth/connexion', [
+            'email' => $mail,
+            'erreur' => 'Votre adresse e-mail doit être vérifiée avant la connexion.',
+        ], 'Connexion');
         return;
     }
 
@@ -1443,6 +1587,202 @@ Flight::route('POST /connexion', function () {
     Flight::redirect('/clients');
 });
 
+// Vérification d'adresse en mode démonstration : le lien est affiché dans l'application.
+Flight::route('GET /verification-en-attente', function () {
+    afficher('auth/verification', [
+        'titre' => 'Vérification nécessaire',
+        'message' => 'Lien de démonstration : ' . ($_SESSION['verification_link'] ?? ''),
+    ], 'Vérification de l’adresse');
+});
+
+Flight::route('GET /verifier-email/@jeton', function ($jeton) {
+    $hash = hashJeton((string) $jeton);
+    $stmt = Flight::db()->prepare(
+        'SELECT t.*, u.email FROM email_verification_tokens t
+         JOIN users u ON u.id = t.user_id
+         WHERE t.token_hash = ?'
+    );
+    $stmt->execute([$hash]);
+    $token = $stmt->fetch();
+    if (!$token || $token['used_at'] !== null
+        || strtotime((string) $token['expires_at']) < time()) {
+        afficher('auth/verification', [
+            'titre' => 'Lien invalide',
+            'message' => 'Ce lien de vérification est expiré ou déjà utilisé.',
+        ], 'Vérification de l’adresse');
+        return;
+    }
+
+    $db = Flight::db();
+    try {
+        $db->beginTransaction();
+        $db->prepare(
+            'UPDATE users SET email_verified_at = datetime("now") WHERE id = ?'
+        )->execute([(int) $token['user_id']]);
+        $db->prepare(
+            'UPDATE email_verification_tokens SET used_at = datetime("now") WHERE id = ?'
+        )->execute([(int) $token['id']]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $exception;
+    }
+
+    journaliser('verification_email', 'users', (int) $token['user_id'], 'Adresse vérifiée');
+    afficher('auth/verification', [
+        'titre' => 'Adresse vérifiée',
+        'message' => 'Votre adresse ' . $token['email'] . ' est vérifiée. Vous pouvez vous connecter.',
+    ], 'Vérification de l’adresse');
+});
+
+Flight::route('POST /verifier-email/renvoyer', function () {
+    if (!verifierJetonCsrf()) return;
+    $email = trim((string) (Flight::request()->data->getData()['email'] ?? ''));
+    $stmt = Flight::db()->prepare(
+        'SELECT id FROM users WHERE email = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([$email]);
+    $user = $stmt->fetch();
+    $message = 'Si le compte existe, un nouveau lien a été préparé.';
+
+    if ($user) {
+        $jeton = creerJetonLong();
+        $stmt = Flight::db()->prepare(
+            'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+             VALUES (?, ?, datetime("now", "+24 hours"))'
+        );
+        $stmt->execute([(int) $user['id'], hashJeton($jeton)]);
+        $message .= ' Mode démonstration : /verifier-email/' . $jeton;
+    }
+
+    afficher('auth/verification', [
+        'titre' => 'Lien préparé',
+        'message' => $message,
+    ], 'Vérification de l’adresse');
+});
+
+// Demande de réinitialisation : réponse identique même si l'adresse existe ou non.
+Flight::route('GET /mot-de-passe-oublie', function () {
+    afficher('auth/mot-de-passe-oublie', ['email' => '', 'erreurs' => []], 'Mot de passe oublié');
+});
+
+Flight::route('POST /mot-de-passe-oublie', function () {
+    if (!verifierJetonCsrf()) return;
+    $email = trim((string) (Flight::request()->data->getData()['email'] ?? ''));
+    $db = Flight::db();
+    $stmt = $db->prepare(
+        'SELECT u.id FROM users u
+         WHERE u.email = ? AND u.deleted_at IS NULL'
+    );
+    $stmt->execute([$email]);
+    $user = $stmt->fetch();
+
+    if ($user) {
+        $stmt = $db->prepare(
+            'SELECT COUNT(*) FROM password_reset_tokens
+             WHERE user_id = ? AND created_at > datetime("now", "-15 minutes")'
+        );
+        $stmt->execute([(int) $user['id']]);
+        $nombre = (int) $stmt->fetchColumn();
+        if ($nombre < 3) {
+            $jeton = creerJetonLong();
+            $stmt = $db->prepare(
+                'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+                 VALUES (?, ?, datetime("now", "+30 minutes"))'
+            );
+            $stmt->execute([(int) $user['id'], hashJeton($jeton)]);
+            $messageLien = ' Mode démonstration : /reinitialiser/' . $jeton;
+        } else {
+            $messageLien = ' Trop de demandes rapprochées. Réessayez plus tard.';
+        }
+    } else {
+        $messageLien = '';
+    }
+
+    afficher('auth/mot-de-passe-oublie', [
+        'email' => $email,
+        'message' => 'Si le compte existe, un lien de réinitialisation a été préparé.' . $messageLien,
+        'erreurs' => [],
+    ], 'Mot de passe oublié');
+});
+
+Flight::route('GET /reinitialiser/@jeton', function ($jeton) {
+    $hash = hashJeton((string) $jeton);
+    $stmt = Flight::db()->prepare(
+        'SELECT * FROM password_reset_tokens
+         WHERE token_hash = ?'
+    );
+    $stmt->execute([$hash]);
+    $token = $stmt->fetch();
+    $valide = $token
+        && $token['used_at'] === null
+        && strtotime((string) $token['expires_at']) >= time();
+
+    afficher('auth/reinitialiser', [
+        'jeton' => (string) $jeton,
+        'valide' => (bool) $valide,
+        'erreurs' => [],
+    ], 'Réinitialiser le mot de passe');
+});
+
+Flight::route('POST /reinitialiser/@jeton', function ($jeton) {
+    if (!verifierJetonCsrf()) return;
+    $hash = hashJeton((string) $jeton);
+    $stmt = Flight::db()->prepare(
+        'SELECT * FROM password_reset_tokens WHERE token_hash = ?'
+    );
+    $stmt->execute([$hash]);
+    $token = $stmt->fetch();
+    $post = Flight::request()->data->getData();
+    $password = (string) ($post['password'] ?? '');
+    $confirmation = (string) ($post['password_confirm'] ?? '');
+    $erreurs = [];
+
+    if (!$token || $token['used_at'] !== null
+        || strtotime((string) $token['expires_at']) < time()) {
+        afficher('auth/reinitialiser', [
+            'jeton' => (string) $jeton,
+            'valide' => false,
+            'erreurs' => [],
+        ], 'Réinitialiser le mot de passe');
+        return;
+    }
+    if (strlen($password) < 8) {
+        $erreurs['password'] = 'Le mot de passe doit contenir au moins 8 caractères.';
+    }
+    if ($password !== $confirmation) {
+        $erreurs['password_confirm'] = 'Les deux mots de passe ne sont pas identiques.';
+    }
+    if ($erreurs) {
+        afficher('auth/reinitialiser', [
+            'jeton' => (string) $jeton,
+            'valide' => true,
+            'erreurs' => $erreurs,
+        ], 'Réinitialiser le mot de passe');
+        return;
+    }
+
+    $db = Flight::db();
+    try {
+        $db->beginTransaction();
+        $db->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([
+            password_hash($password, PASSWORD_DEFAULT),
+            (int) $token['user_id'],
+        ]);
+        $db->prepare(
+            'UPDATE password_reset_tokens SET used_at = datetime("now") WHERE id = ?'
+        )->execute([(int) $token['id']]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $exception;
+    }
+
+    journaliser('mot_de_passe_reinitialise', 'users', (int) $token['user_id'], 'Réinitialisation par jeton');
+    messageFlash('Mot de passe réinitialisé. Vous pouvez vous connecter.');
+    Flight::redirect('/connexion');
+});
+
 // --- Déconnexion (en POST : une déconnexion ne se fait pas par simple lien) ---
 Flight::route('POST /deconnexion', function () {
     if (!verifierJetonCsrf()) return;
@@ -1450,6 +1790,53 @@ Flight::route('POST /deconnexion', function () {
     session_regenerate_id(true);
     messageFlash('Vous êtes déconnecté.');
     Flight::redirect('/connexion');
+});
+
+// Gestion des rôles réservée à l'administrateur
+Flight::route('GET /admin/utilisateurs', function () {
+    if (!exiger(['administrateur'])) return;
+    $stmt = Flight::db()->query(
+        'SELECT id, name, email, role, email_verified_at
+         FROM users WHERE deleted_at IS NULL ORDER BY name'
+    );
+    afficher('admin/utilisateurs', [
+        'utilisateurs' => $stmt->fetchAll(),
+        'erreurs' => [],
+    ], 'Gestion des utilisateurs');
+});
+
+Flight::route('POST /admin/utilisateurs/@id:[0-9]+/role', function ($id) {
+    if (!exiger(['administrateur'])) return;
+    $role = (string) (Flight::request()->data->getData()['role'] ?? '');
+    if (!in_array($role, ['utilisateur', 'gestionnaire', 'administrateur'], true)) {
+        afficher('erreurs/403', [], 'Rôle invalide');
+        return;
+    }
+    $stmt = Flight::db()->prepare(
+        'SELECT role, name FROM users WHERE id = ? AND deleted_at IS NULL'
+    );
+    $stmt->execute([(int) $id]);
+    $user = $stmt->fetch();
+    if (!$user) {
+        Flight::notFound();
+        return;
+    }
+    if ((int) $id === (int) $_SESSION['user']['id']) {
+        messageFlash('Vous ne pouvez pas modifier votre propre rôle.');
+        Flight::redirect('/admin/utilisateurs');
+        return;
+    }
+
+    $stmt = Flight::db()->prepare('UPDATE users SET role = ? WHERE id = ?');
+    $stmt->execute([$role, (int) $id]);
+    journaliser(
+        'changement_role',
+        'users',
+        (int) $id,
+        $user['role'] . ' -> ' . $role . ' : ' . $user['name']
+    );
+    messageFlash('Rôle modifié.');
+    Flight::redirect('/admin/utilisateurs');
 });
 
 // Profil : nom et e-mail de l'utilisateur connecté

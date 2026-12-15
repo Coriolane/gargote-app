@@ -59,6 +59,7 @@
         <?php if ($utilisateur['role'] === 'administrateur'): ?>
             <a href="/corbeille"><?= e(t('nav.trash')) ?></a>
             <a href="/journal"><?= e(t('nav.journal')) ?></a>
+            <a href="/admin/utilisateurs">Utilisateurs</a>
         <?php endif; ?>
         <span style="color:#fff; margin-right:16px;">
             <a href="/profil"><?= e(t('nav.profile')) ?>: <?= e($utilisateur['name']) ?></a>
