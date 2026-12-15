@@ -44,7 +44,16 @@ Puis ouvrir http://localhost:8000
 
 ## État d'avancement
 
-Niveau 3, partie 2 en cours : journal des actions, alertes du tableau de bord, préférences persistantes et reprise après perte de connexion. Il reste le contrôle qualité et la démonstration finale.
+Niveau 3, partie 2 : étapes 1 à 4 terminées. Le contrôle qualité et la démonstration finale restent à faire.
+
+## Fonctions et vérifications restantes
+
+- La réinitialisation de mot de passe par jeton et la vérification d'adresse e-mail ne sont pas implémentées.
+- L'historique des changements de statut d'une commande est enregistré en base, mais n'est pas encore affiché dans son détail.
+- Les tests de sécurité automatisés ne sont pas présents.
+- La reprise après perte de connexion protège les créations de clients, produits, commandes et comptes ; elle ne couvre pas encore les formulaires de modification et de suppression.
+- L'interface a été vérifiée aux tailles desktop et mobile émulées dans un navigateur. Une vérification sur téléphone réel reste à effectuer.
+- Les comptes et mots de passe de démonstration ci-dessous sont publics et réservés au développement ; ne pas les réutiliser en production.
 
 ## Fonctionnalités principales
 
@@ -71,4 +80,5 @@ Niveau 3, partie 2 en cours : journal des actions, alertes du tableau de bord, p
 - Journal des actions sensibles consultable par l'administrateur
 - Préférences persistantes par utilisateur : interface en français ou malgache et alertes activables/désactivables
 - Envoi récupérable après une perte de connexion pour les créations de clients, produits, commandes et comptes, avec protection contre les doublons
+
 Voir `Flightphp-Avancement-20261208.md` pour le suivi.

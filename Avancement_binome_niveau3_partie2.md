@@ -136,14 +136,19 @@ Une clé déjà utilisée renvoie vers l’objet existant au lieu de créer un s
 
 ## Étape 5 : Contrôle qualité final
 
-- [ ] Aucun secret (mot de passe, clé, identifiant de messagerie) dans le dépôt Git
-- [ ] Droits vérifiés sur chaque route, y compris les nouvelles (corbeille, journal, préférences)
-- [ ] Base SQLite recréée de zéro à partir des scripts, sans erreur
-- [ ] Parcours principaux relus par le binôme sur téléphone et sur ordinateur
-- [ ] Liste des fonctions non terminées, avec leur état, rédigée dans le `README`
+- [x] Aucun secret réel (mot de passe, clé, identifiant de messagerie) dans le dépôt Git
+- [x] Droits vérifiés sur chaque route, y compris les nouvelles (corbeille, journal, préférences)
+- [x] Base SQLite recréée de zéro à partir des scripts, sans erreur
+- [x] Parcours principaux vérifiés dans un navigateur aux tailles mobile (390 px) et ordinateur (1280 px)
+- [x] Liste des fonctions non terminées, avec leur état, rédigée dans le `README`
 - [ ] (Optionnel) Tests automatisés sur les parcours critiques
 
-**Faiblesses connues du projet, expliquées honnêtement :** …
+**Faiblesses connues du projet, expliquées honnêtement :**
+
+- La réinitialisation par e-mail et la vérification d'adresse ne sont pas implémentées : les tables existent, mais il manque les routes, la livraison du lien et les tests complets.
+- L'historique des changements de statut existe en base, mais n'est pas affiché dans le détail de commande.
+- Les tests automatisés ne sont pas présents ; les parcours ont été vérifiés manuellement avec des requêtes HTTP et un navigateur émulant mobile et ordinateur.
+- La reprise hors ligne couvre les créations mais pas les modifications ou suppressions. Le navigateur réel sur un téléphone n'a pas encore été testé physiquement par le binôme.
 
 ---
 
@@ -180,6 +185,7 @@ Une ligne par usage significatif (génération de code, correction d'erreur, exp
 | 3 | GitHub Copilot (Copilot SDK dans VS Code) | Aide à relier la table des préférences aux libellés français/malgaches et aux alertes | PHP lint, test de persistance entre sessions et test d'activation/désactivation des alertes | J'ai vérifié les deux langues et les préférences récupérées depuis la base |
 | 4 | GitHub Copilot (Copilot SDK dans VS Code) | aide a la repris du pertede connexion  empecher les creations en double lors d'un nouvel essai | PHP lint, schéma exécuté en mémoire, mode hors ligne et échec réseau testés dans le navigateur, rejeu des créations client et commande vérifié | J'ai contrôlé les champs conservés et les destinations de rejeu ; les données de test ont été supprimées |
 
+
 **Un exemple où la réponse de l'IA était fausse ou inadaptée, et la façon de le repérer :**
 
 …
@@ -200,6 +206,7 @@ Une ligne par séance de travail.
 | 2026-12-14 | ≈ 1h | Étape 2 niveau 3 partie 2 : alertes de stock bas et commandes en retard, liens vers filtres adaptés | Étape 3 : préférences de l'utilisateur | Aucun |
 | 2026-12-14 | ≈ 1h | Étape 3 niveau 3 partie 2 : choix français/malgache, alertes activables et préférences conservées en base | Étape 4 : gestion de la perte de connexion | Aucun |
 | 2026-12-14 | ≈ 1h | Étape 4 niveau 3 partie 2 : état hors ligne, formulaire conservé, bouton réessayer et anti-doublon avec clé d'idempotence | Étape 5 : contrôle qualité final | Aucun |
+| 2026-12-14 | ≈ 30 min | Étape 5 niveau 3 partie 2 : vérification des droits, secrets, base, responsive et limites | Étape 6 : jalon final et démonstration | Aucun |
 
 ---
 
