@@ -170,7 +170,7 @@ Une clé déjà utilisée renvoie vers l’objet existant au lieu de créer un s
 - [x] Consulter le journal en tant qu'administrateur et y retrouver les actions précédentes
 - [x] Simuler une perte de connexion pendant un envoi de formulaire
 
-**Adresse du dernier commit connu :** https://github.com/Coriolane/gargote-app/commit/f44fec21e2cd503b99f5085d97dd51d365f3d81b
+**Adresse du dernier commit connu :** https://github.com/Coriolane/gargote-app/commit/4d83de8
 
 ---
 
