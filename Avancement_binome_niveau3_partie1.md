@@ -61,7 +61,7 @@
 
 - Durée de validité du jeton et raison de ce choix : 30 minutes, assez de temps pour terminer la procédure tout en limitant la durée d'exposition.
 - Jeton stocké en clair ou haché, avec la raison : uniquement son empreinte SHA-256 est enregistrée ; la valeur aléatoire reste dans le lien de démonstration.
-- Envoi réel d'e-mail ou envoi simulé (fichier de log, outil de test) : envoi simulé affiché dans l'application, sans SMTP ni identifiant de messagerie.
+- Envoi réel d'e-mail ou envoi simulé (fichier de log, outil de test) : envoi simulé : chaque lien est écrit dans `database/outbox.log` (fichier ignoré par Git) et n'est affiché dans l'application qu'en mode démonstration (désactivable avec `GARGOTE_MODE_DEMO=0`), sans SMTP ni identifiant de messagerie.
 
 **Explication en 3 lignes : pourquoi le jeton doit expirer et ne servir qu'une fois :**
 
@@ -144,7 +144,7 @@ Le changement d'adresse e-mail après inscription n'est pas traité par une conf
 |---|---|---|
 | Jeton de réinitialisation expiré | Refusé avec un message clair | À vérifier après création d'un jeton expiré dans la base |
 | Jeton de réinitialisation déjà utilisé | Refusé | Testé : le lien affiche « expiré, invalide ou déjà utilisé » |
-| Demande de réinitialisation pour une adresse inconnue | Même message que pour une adresse connue | Testé : seul le même texte général est affiché |
+| Demande de réinitialisation pour une adresse inconnue | Même message que pour une adresse connue | Testé avec `GARGOTE_MODE_DEMO=0` : seul le même texte général est affiché. En mode démonstration, le lien n'est montré que pour un compte existant : limite connue, réservée à la démonstration |
 | Plusieurs demandes rapprochées | Limite appliquée | Implémentée : maximum 3 demandes en 15 minutes |
 | Accès au journal avec un compte non administrateur | Refus (403) | Implémenté côté serveur avec `exiger(['administrateur'])` |
 | Changement de statut non autorisé par un utilisateur | Refus | Implémenté avec les rôles et le contrôle du propriétaire |

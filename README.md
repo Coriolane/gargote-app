@@ -30,7 +30,14 @@ Puis ouvrir http://localhost:8000
 ## Vérification et réinitialisation en démonstration
 
 La vérification d'adresse et la réinitialisation du mot de passe utilisent des jetons aléatoires hachés en SHA-256.
-Ils sont affichés dans l'application sous forme de liens locaux : aucune clé SMTP ou fournisseur d'e-mail n'est nécessaire pour démontrer le parcours.
+Aucun e-mail réel n'est envoyé : chaque lien est écrit dans `database/outbox.log` (fichier ignoré par Git) et, **en mode démonstration seulement**, affiché dans la page pour pouvoir montrer le parcours.
+
+Attention : en mode démonstration, n'importe qui peut obtenir le lien de réinitialisation d'un compte existant. Pour ne plus afficher les liens, lancer le serveur avec la variable `GARGOTE_MODE_DEMO=0` :
+
+```powershell
+$env:GARGOTE_MODE_DEMO = "0"; php -S localhost:8000
+```
+
 En production, ces liens devront être envoyés par un vrai service d'e-mail.
 
 ## Comptes de démonstration
@@ -44,7 +51,9 @@ En production, ces liens devront être envoyés par un vrai service d'e-mail.
 ## Structure
 
 - `index.php` : routes et fonctions utilitaires
-- `views/` : pages (layout, clients, authentification, erreurs)
+- `views/` : pages (layout, clients, produits, commandes, authentification, profil, erreurs)
+- `lang/` : textes en français et en malgache
+- `webservice/` : sujet et suivi du TP webservice
 - `database/` : schéma, données de démonstration, script d'initialisation
 - `docs/` : schéma du modèle de données et maquettes
 
@@ -58,12 +67,14 @@ Niveau 3 : la partie 1 (sécurité du compte) est implémentée en démonstratio
 - Les tests de sécurité automatisés ne sont pas présents.
 - La reprise après perte de connexion protège les créations de clients, produits, commandes et comptes ; elle ne couvre pas encore les formulaires de modification et de suppression.
 - L'interface a été vérifiée aux tailles desktop et mobile émulées dans un navigateur. Une vérification sur téléphone réel reste à effectuer.
-- Les comptes et mots de passe de démonstration ci-dessous sont publics et réservés au développement ; ne pas les réutiliser en production.
+- Le stock des produits n'est pas décrémenté par une commande : les alertes de stock bas ne réagissent donc pas aux ventes.
+- Les comptes et mots de passe de démonstration (tableau plus haut) sont publics et réservés au développement ; ne pas les réutiliser en production.
 
 ## Fonctionnalités principales
 
 - Gestion des clients, produits et catégories
-- Création de commandes avec plusieurs lignes et prix unitaires enregistrés
+- Création de commandes avec plusieurs lignes et prix unitaires enregistrés (un produit déjà dans la commande garde son prix à la modification)
+- Statuts de commande avec transitions contrôlées (brouillon, validée, livrée, annulée) et historique dans le détail
 - Calcul du total à partir des lignes
 - Recherche, tri et filtres avec paramètres conservés dans l'adresse
 - Rôles utilisateur, gestionnaire et administrateur

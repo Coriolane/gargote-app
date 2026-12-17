@@ -58,25 +58,26 @@ foreach ($lignes as $ligne) {
     </table>
 <?php endif; ?>
 
-<?php if (in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)): ?>
+<?php
+// Seuls les changements de statut autorisés sont proposés (voir TRANSITIONS_STATUT)
+$estResponsable = in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true);
+$estProprietaire = (int) $commande['user_id'] === (int) $utilisateur['id'];
+$suivants = array_values(array_filter(
+    TRANSITIONS_STATUT[$commande['status']] ?? [],
+    fn ($suivant) => $suivant !== 'cancelled'
+        && ($estResponsable || ($estProprietaire && $suivant === 'validated'))
+));
+?>
+<?php if ($suivants): ?>
     <form method="post" action="/commandes/<?= (int) $commande['id'] ?>/statut">
         <?= champCsrf() ?>
         <label for="status">Changer le statut</label>
         <select id="status" name="status" required>
-            <?php foreach (['draft', 'validated', 'delivered', ($utilisateur['role'] === 'gestionnaire' ? 'cancelled' : '')] as $statut): ?>
-                <?php if ($statut === '') continue; ?>
-                <option value="<?= e($statut) ?>" <?= $commande['status'] === $statut ? 'selected' : '' ?>>
-                    <?= e(statutCommandeFrancais($statut)) ?>
-                </option>
+            <?php foreach ($suivants as $statut): ?>
+                <option value="<?= e($statut) ?>"><?= e(statutCommandeFrancais($statut)) ?></option>
             <?php endforeach; ?>
         </select>
         <button type="submit">Mettre à jour</button>
-    </form>
-<?php elseif ($utilisateur['role'] === 'utilisateur' && $commande['status'] === 'draft'): ?>
-    <form method="post" action="/commandes/<?= (int) $commande['id'] ?>/statut">
-        <?= champCsrf() ?>
-        <input type="hidden" name="status" value="validated">
-        <button type="submit">Valider la commande</button>
     </form>
 <?php endif; ?>
 
@@ -84,7 +85,7 @@ foreach ($lignes as $ligne) {
     <p><a href="/commandes/<?= (int) $commande['id'] ?>/modifier">Modifier les lignes</a></p>
 <?php endif; ?>
 
-<?php if ($utilisateur['role'] === 'gestionnaire' && $commande['status'] !== 'cancelled'): ?>
+<?php if ($utilisateur['role'] === 'gestionnaire' && in_array('cancelled', TRANSITIONS_STATUT[$commande['status']] ?? [], true)): ?>
     <form method="post" action="/commandes/<?= (int) $commande['id'] ?>/annuler" style="display:inline;">
         <?= champCsrf() ?>
         <button type="submit" class="danger" onclick="return confirm('Annuler cette commande ?');">Annuler la commande</button>

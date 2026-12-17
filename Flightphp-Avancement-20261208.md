@@ -28,7 +28,7 @@
 - [x] La base SQLite se recrée à partir de `schema.sql` et `seed.sql`
 - [x] Le `README` permet de lancer le projet
 
-**Points du niveau 1 encore fragiles à corriger avant de continuer :** Aucun pour les fonctions déjà validées ; aucune nouvelle protection CSRF n'a été ajoutée.
+**Points du niveau 1 encore fragiles à corriger avant de continuer :** Aucun pour les fonctions déjà validées ; les formulaires sont protégés par un jeton CSRF et les changements de statut des commandes suivent des transitions contrôlées.
 
 ---
 
@@ -87,7 +87,7 @@ Le total n'est pas stocké : il est calculé à l'affichage par la somme de `qua
 
 Connecté en `utilisateur`, la liste n'affiche que mes propres commandes, et l'ouverture directe par l'adresse de la commande d'un autre utilisateur renvoie une page 403. Le gestionnaire peut consulter toutes les commandes, modifier les lignes et annuler une commande. Le droit de modification est contrôlé côté serveur, pas seulement par l'affichage des boutons.
 
-**Règles et points ouverts :** Les statuts sont `draft`, `validated`, `delivered` et `cancelled`. La commande et ses lignes sont enregistrés ensemble dans une transaction. Point ouvert : le stock des produits n'est pas encore décrémenté par une commande.
+**Règles et points ouverts :** Les statuts sont `draft`, `validated`, `delivered` et `cancelled`. La commande et ses lignes sont enregistrés ensemble dans une transaction. Les transitions autorisées sont brouillon vers validée ou annulée, puis validée vers livrée ou annulée ; une commande livrée ou annulée ne change plus. Point ouvert : le stock des produits n'est pas encore décrémenté par une commande.
 
 ---
 

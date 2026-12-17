@@ -13,6 +13,7 @@ erDiagram
     USERS ||--o{ PASSWORD_RESET_TOKENS : "réinitialise"
     USERS ||--o{ ORDER_STATUS_HISTORY : "modifie"
     ORDERS ||--o{ ORDER_STATUS_HISTORY : "historise"
+    USERS ||--o{ FORM_SUBMISSIONS : "envoie"
 
     USERS {
         INTEGER id PK
@@ -97,6 +98,12 @@ erDiagram
         TEXT new_status
         TEXT changed_at
     }
+    FORM_SUBMISSIONS {
+        TEXT submission_key PK
+        INTEGER user_id FK
+        TEXT target_path
+        TEXT created_at
+    }
 ```
 
 ## Lecture du schéma
@@ -104,4 +111,6 @@ erDiagram
 - Un client passe plusieurs commandes ; un employé (user) en saisit plusieurs.
 - Une commande contient une ou plusieurs lignes.
 - Chaque ligne concerne un produit ; chaque produit appartient à une catégorie.
-- `unit_price` copie le prix du produit au moment de la commande.
+- `unit_price` copie le prix du produit au moment de la commande ; à la modification d'une commande, un produit déjà présent garde son prix d'origine.
+- `order_status_history` garde chaque changement de statut (qui, quand, de quel statut vers quel statut).
+- `form_submissions` mémorise la clé de chaque envoi de formulaire pour éviter les doublons lors d'un nouvel essai.

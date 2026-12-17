@@ -8,6 +8,11 @@ const ECRITURE    = ['utilisateur', 'gestionnaire'];
 const SUPPRESSION = ['gestionnaire'];
 const PRODUIT_ECRITURE = ['gestionnaire', 'administrateur'];
 const SEUIL_STOCK_BAS = 5;
+
+// Mode démonstration : les liens de vérification et de réinitialisation sont affichés dans la page.
+// Pour ne plus les afficher (ils restent écrits dans database/outbox.log, comme un e-mail simulé),
+// lancer le serveur avec la variable d'environnement GARGOTE_MODE_DEMO=0.
+define('MODE_DEMO', getenv('GARGOTE_MODE_DEMO') !== '0');
 $langueCourante = 'fr';
 function t(string $cle): string
 {
@@ -255,6 +260,29 @@ function exiger(array $rolesAutorises): bool
         Flight::redirect('/connexion');
         return false;
     }
+    // Le compte doit toujours exister et le rôle est relu en base :
+    // un compte supprimé ou un rôle modifié par l'administrateur s'applique tout de suite.
+    $stmt = Flight::db()->prepare('SELECT role FROM users WHERE id = ? AND deleted_at IS NULL');
+    $stmt->execute([(int) $user['id']]);
+    $roleActuel = $stmt->fetchColumn();
+    if ($roleActuel === false) {
+        $_SESSION = [];
+        messageFlash('Veuillez vous connecter.');
+        Flight::redirect('/connexion');
+        return false;
+    }
+    $_SESSION['user']['role'] = $roleActuel;
+    $user['role'] = $roleActuel;
+
+    // Langue de l'utilisateur disponible dès la route (titres traduits avec t())
+    global $langueCourante;
+    $stmt = Flight::db()->prepare('SELECT language FROM user_preferences WHERE user_id = ?');
+    $stmt->execute([(int) $user['id']]);
+    $langue = $stmt->fetchColumn();
+    if (is_string($langue) && $langue !== '') {
+        $langueCourante = $langue;
+    }
+
     if (!in_array($user['role'], $rolesAutorises, true)) {
         Flight::response()->status(403);
         afficher('erreurs/403', [], 'Accès interdit');
@@ -326,6 +354,68 @@ function creerJetonLong(): string
 function hashJeton(string $jeton): string
 {
     return hash('sha256', $jeton);
+}
+
+// Envoi d'e-mail simulé : le lien est écrit dans database/outbox.log.
+// Il n'est renvoyé à l'écran (pour la démonstration) que si MODE_DEMO est actif.
+function envoyerLienSimule(string $objet, string $destinataire, string $chemin): string
+{
+    $ligne = date('c') . ' | ' . $objet . ' | ' . $destinataire . ' | ' . $chemin . "\n";
+    @file_put_contents(__DIR__ . '/database/outbox.log', $ligne, FILE_APPEND | LOCK_EX);
+    return MODE_DEMO ? $chemin : '';
+}
+
+// Transitions de statut autorisées pour une commande
+const TRANSITIONS_STATUT = [
+    'draft'     => ['validated', 'cancelled'],
+    'validated' => ['delivered', 'cancelled'],
+    'delivered' => [],
+    'cancelled' => [],
+];
+
+// Change le statut d'une commande, écrit l'historique et le journal (une seule transaction).
+// Retourne un message d'erreur, ou null si le changement a réussi.
+function changerStatutCommande(int $commandeId, string $ancien, string $nouveau): ?string
+{
+    if ($ancien === $nouveau) {
+        return 'La commande a déjà ce statut.';
+    }
+    if (!in_array($nouveau, TRANSITIONS_STATUT[$ancien] ?? [], true)) {
+        return 'Changement de statut non autorisé : '
+            . statutCommandeFrancais($ancien) . ' vers ' . statutCommandeFrancais($nouveau) . '.';
+    }
+    $db = Flight::db();
+    $utilisateur = $_SESSION['user'] ?? null;
+    try {
+        $db->beginTransaction();
+        $stmt = $db->prepare('UPDATE orders SET status = ? WHERE id = ? AND status = ?');
+        $stmt->execute([$nouveau, $commandeId, $ancien]);
+        if ($stmt->rowCount() !== 1) {
+            $db->rollBack();
+            return 'Le statut a changé entre-temps. Rechargez la page.';
+        }
+        $stmt = $db->prepare(
+            'INSERT INTO order_status_history (order_id, user_id, old_status, new_status) VALUES (?, ?, ?, ?)'
+        );
+        $stmt->execute([$commandeId, $utilisateur ? (int) $utilisateur['id'] : null, $ancien, $nouveau]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        if ($db->inTransaction()) $db->rollBack();
+        return 'Impossible de modifier le statut de la commande.';
+    }
+    journaliser($nouveau === 'cancelled' ? 'annulation' : 'changement_statut', 'commandes', $commandeId,
+        $ancien . ' -> ' . $nouveau);
+    return null;
+}
+
+// Clients proposables dans un formulaire de commande (hors corbeille)
+function clientsChoisissables(?int $inclureId = null): array
+{
+    $stmt = Flight::db()->prepare(
+        'SELECT id, name FROM customers WHERE deleted_at IS NULL OR id = ? ORDER BY name'
+    );
+    $stmt->execute([$inclureId ?? 0]);
+    return $stmt->fetchAll();
 }
 
 // Page 404 personnalisée
@@ -511,59 +601,100 @@ Flight::route('GET /corbeille', function () {
     ], 'Corbeille');
 });
 
+// Tables concernées par la corbeille (liste blanche : jamais de nom de table venant de l'adresse)
+const TABLES_CORBEILLE = [
+    'clients' => 'customers',
+    'produits' => 'products',
+    'commandes' => 'orders',
+];
+
 // Restauration des éléments supprimés
 Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/restaurer', function ($entite, $id) {
     if (!exiger(['administrateur'])) return;
 
-    $tables = [
-        'clients' => 'customers',
-        'produits' => 'products',
-        'commandes' => 'orders',
-    ];
-    $table = $tables[$entite] ?? null;
+    $table = TABLES_CORBEILLE[$entite] ?? null;
     if (!$table) {
         Flight::notFound();
         return;
     }
-    $stmt = Flight::db()->prepare("UPDATE $table SET deleted_at = NULL WHERE id = ?");
+    $db = Flight::db();
+
+    $stmt = $db->prepare("SELECT * FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
     $stmt->execute([$id]);
-    journaliser('restauration', $entite, (int) $id, 'Restauration depuis la corbeille');
-    messageFlash('Élément restauré.');
+    $element = $stmt->fetch();
+    if (!$element) {
+        messageFlash('Élément introuvable dans la corbeille.');
+        Flight::redirect('/corbeille');
+        return;
+    }
+
+    // Une commande ne revient pas si son client est encore supprimé
+    if ($entite === 'commandes') {
+        $stmt = $db->prepare('SELECT 1 FROM customers WHERE id = ? AND deleted_at IS NULL');
+        $stmt->execute([$element['customer_id']]);
+        if (!$stmt->fetch()) {
+            messageFlash('Impossible de restaurer cette commande : restaurez d\'abord son client.');
+            Flight::redirect('/corbeille');
+            return;
+        }
+    }
+
+    $stmt = $db->prepare("UPDATE $table SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL");
+    $stmt->execute([$id]);
+    if ($stmt->rowCount() === 1) {
+        journaliser('restauration', $entite, (int) $id, 'Restauration depuis la corbeille');
+        messageFlash('Élément restauré.');
+    } else {
+        messageFlash('Aucun élément restauré.');
+    }
     Flight::redirect('/corbeille');
 });
 
 Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/supprimer', function ($entite, $id) {
     if (!exiger(['administrateur'])) return;
 
+    $table = TABLES_CORBEILLE[$entite] ?? null;
+    if (!$table) {
+        Flight::notFound();
+        return;
+    }
     $db = Flight::db();
-    try {
-        if ($entite === 'clients') {
-            $stmt = $db->prepare('SELECT 1 FROM orders WHERE customer_id = ?');
-            $stmt->execute([$id]);
-            if ($stmt->fetch()) {
-                messageFlash('Impossible : ce client a encore des commandes actives.');
-            } else {
-                $db->prepare("DELETE FROM customers WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
-                journaliser('suppression_definitive', 'clients', (int) $id, 'Suppression définitive depuis la corbeille');
-                messageFlash('Client supprimé définitivement.');
-            }
-        } elseif ($entite === 'produits') {
-            $stmt = $db->prepare('SELECT 1 FROM order_lines WHERE product_id = ?');
-            $stmt->execute([$id]);
-            if ($stmt->fetch()) {
-                messageFlash('Impossible : ce produit apparaît dans une commande.');
-            } else {
-                $db->prepare("DELETE FROM products WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
-                journaliser('suppression_definitive', 'produits', (int) $id, 'Suppression définitive depuis la corbeille');
-                messageFlash('Produit supprimé définitivement.');
-            }
-        } elseif ($entite === 'commandes') {
-            $db->prepare("DELETE FROM orders WHERE id = ? AND deleted_at IS NOT NULL")->execute([$id]);
-            journaliser('suppression_definitive', 'commandes', (int) $id, 'Suppression définitive depuis la corbeille');
-            messageFlash('Commande supprimée définitivement.');
-        } else {
-            Flight::notFound();
+
+    $stmt = $db->prepare("SELECT 1 FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
+    $stmt->execute([$id]);
+    if (!$stmt->fetch()) {
+        messageFlash('Élément introuvable dans la corbeille : rien n\'a été supprimé.');
+        Flight::redirect('/corbeille');
+        return;
+    }
+
+    // Données liées : on bloque tant qu'une commande (même dans la corbeille) y fait référence
+    if ($entite === 'clients') {
+        $stmt = $db->prepare('SELECT 1 FROM orders WHERE customer_id = ?');
+        $stmt->execute([$id]);
+        if ($stmt->fetch()) {
+            messageFlash('Impossible : ce client a des commandes (même dans la corbeille). Supprimez-les d\'abord définitivement.');
+            Flight::redirect('/corbeille');
             return;
+        }
+    } elseif ($entite === 'produits') {
+        $stmt = $db->prepare('SELECT 1 FROM order_lines WHERE product_id = ?');
+        $stmt->execute([$id]);
+        if ($stmt->fetch()) {
+            messageFlash('Impossible : ce produit apparaît dans une commande.');
+            Flight::redirect('/corbeille');
+            return;
+        }
+    }
+
+    try {
+        $stmt = $db->prepare("DELETE FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
+        $stmt->execute([$id]);
+        if ($stmt->rowCount() === 1) {
+            journaliser('suppression_definitive', $entite, (int) $id, 'Suppression définitive depuis la corbeille');
+            messageFlash('Élément supprimé définitivement.');
+        } else {
+            messageFlash('Aucun élément supprimé.');
         }
     } catch (PDOException $exception) {
         messageFlash('Suppression définitive impossible : des données liées existent.');
@@ -874,7 +1005,7 @@ Flight::route('GET /commandes/nouveau', function () {
         'commande' => ['customer_id' => ''],
         'lignes' => [['product_id' => '', 'quantity' => 1]],
         'submissionKey' => nouvelleCleSoumission(),
-        'clients' => Flight::db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+        'clients' => clientsChoisissables(),
         'produits' => Flight::db()->query(
             'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
              FROM products p JOIN categories c ON c.id = p.category_id
@@ -949,7 +1080,7 @@ Flight::route('POST /commandes', function () {
                     'quantity' => $quantities[$index] ?? 1,
                 ];
             }, array_keys(is_array($productIds) ? $productIds : [])),
-            'clients' => $db->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+            'clients' => clientsChoisissables(),
             'produits' => $db->query(
                 'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
                  FROM products p JOIN categories c ON c.id = p.category_id
@@ -1068,7 +1199,7 @@ Flight::route('GET /commandes/@id:[0-9]+/modifier', function ($id) {
     afficher('commandes/formulaire', [
         'commande' => ['customer_id' => $commande['customer_id']],
         'lignes' => $stmt->fetchAll(),
-        'clients' => Flight::db()->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+        'clients' => clientsChoisissables((int) $commande['customer_id']),
         'produits' => Flight::db()->query(
             'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
              FROM products p JOIN categories c ON c.id = p.category_id
@@ -1128,7 +1259,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
             'lignes' => array_map(function ($index) use ($productIds, $quantities) {
                 return ['product_id' => $productIds[$index] ?? '', 'quantity' => $quantities[$index] ?? 1];
             }, array_keys(is_array($productIds) ? $productIds : [])),
-            'clients' => $db->query('SELECT id, name FROM customers ORDER BY name')->fetchAll(),
+            'clients' => clientsChoisissables((int) $commande['customer_id']),
             'produits' => $db->query('SELECT p.id, p.name, p.price, p.stock, c.name AS category_name FROM products p JOIN categories c ON c.id = p.category_id WHERE p.deleted_at IS NULL ORDER BY p.name')->fetchAll(),
             'erreurs' => $erreurs,
             'action' => "/commandes/$id/modifier",
@@ -1138,6 +1269,15 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
         return;
     }
 
+    // Un produit déjà présent dans la commande garde son prix d'origine ;
+    // seuls les nouveaux produits prennent le prix actuel du catalogue.
+    $stmt = $db->prepare('SELECT product_id, unit_price FROM order_lines WHERE order_id = ? ORDER BY id');
+    $stmt->execute([$id]);
+    $prixConserves = [];
+    foreach ($stmt->fetchAll() as $ancienne) {
+        $prixConserves[(int) $ancienne['product_id']] ??= (int) $ancienne['unit_price'];
+    }
+
     try {
         $db->beginTransaction();
         $db->prepare('DELETE FROM order_lines WHERE order_id = ?')->execute([$id]);
@@ -1145,7 +1285,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
             'INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)'
         );
         foreach ($lignesValides as [$productId, $quantity, $unitPrice]) {
-            $stmt->execute([$id, $productId, $quantity, $unitPrice]);
+            $stmt->execute([$id, $productId, $quantity, $prixConserves[$productId] ?? $unitPrice]);
         }
         $db->commit();
     } catch (Throwable $exception) {
@@ -1158,7 +1298,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
     Flight::redirect("/commandes/$id");
 });
 
-// Changement de statut
+// Changement de statut (transitions contrôlées)
 Flight::route('POST /commandes/@id:[0-9]+/statut', function ($id) {
     if (!exiger(LECTURE)) return;
 
@@ -1168,51 +1308,23 @@ Flight::route('POST /commandes/@id:[0-9]+/statut', function ($id) {
         return;
     }
 
-    $statut = trim(Flight::request()->data->getData()['status'] ?? '');
+    $statut = trim((string) (Flight::request()->data->getData()['status'] ?? ''));
     $utilisateur = $_SESSION['user'];
-    $autorise = in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)
-        || ((int) $commande['user_id'] === (int) $utilisateur['id'] && $statut === 'validated');
-
-    if (!$autorise || !in_array($statut, ['draft', 'validated', 'delivered', 'cancelled'], true)) {
-        Flight::response()->status(403);
-        afficher('erreurs/403', [], 'Accès interdit');
-        return;
-    }
+    $estResponsable = in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true);
+    $estProprietaire = (int) $commande['user_id'] === (int) $utilisateur['id'];
+    $autorise = $estResponsable || ($estProprietaire && $statut === 'validated');
     if ($statut === 'cancelled' && $utilisateur['role'] !== 'gestionnaire') {
+        $autorise = false; // l'annulation est réservée au gestionnaire
+    }
+
+    if (!$autorise || !array_key_exists($statut, TRANSITIONS_STATUT)) {
         Flight::response()->status(403);
         afficher('erreurs/403', [], 'Accès interdit');
         return;
     }
 
-    $db = Flight::db();
-    try {
-        $db->beginTransaction();
-        $stmt = $db->prepare(
-            'UPDATE orders SET status = ? WHERE id = ? AND status != ?'
-        );
-        $stmt->execute([$statut, $id, $statut]);
-        if ($stmt->rowCount() === 1) {
-            $stmt = $db->prepare(
-                'INSERT INTO order_status_history (order_id, user_id, old_status, new_status)
-                 VALUES (?, ?, ?, ?)'
-            );
-            $stmt->execute([
-                (int) $id,
-                (int) $utilisateur['id'],
-                $commande['status'],
-                $statut,
-            ]);
-            journaliser('changement_statut', 'commandes', (int) $id,
-                $commande['status'] . ' -> ' . $statut);
-        }
-        $db->commit();
-    } catch (Throwable $exception) {
-        if ($db->inTransaction()) $db->rollBack();
-        messageFlash('Impossible de modifier le statut de la commande.');
-        Flight::redirect("/commandes/$id");
-        return;
-    }
-    messageFlash('Statut de la commande mis à jour.');
+    $erreur = changerStatutCommande((int) $id, $commande['status'], $statut);
+    messageFlash($erreur ?? 'Statut de la commande mis à jour.');
     Flight::redirect("/commandes/$id");
 });
 
@@ -1224,31 +1336,8 @@ Flight::route('POST /commandes/@id:[0-9]+/annuler', function ($id) {
         Flight::notFound();
         return;
     }
-    $db = Flight::db();
-    try {
-        $db->beginTransaction();
-        $stmt = $db->prepare('UPDATE orders SET status = ? WHERE id = ?');
-        $stmt->execute(['cancelled', $id]);
-        $stmt = $db->prepare(
-            'INSERT INTO order_status_history (order_id, user_id, old_status, new_status)
-             VALUES (?, ?, ?, ?)'
-        );
-        $stmt->execute([
-            (int) $id,
-            (int) $_SESSION['user']['id'],
-            $commande['status'],
-            'cancelled',
-        ]);
-        $db->commit();
-    } catch (Throwable $exception) {
-        if ($db->inTransaction()) $db->rollBack();
-        messageFlash('Impossible d’annuler la commande.');
-        Flight::redirect("/commandes/$id");
-        return;
-    }
-    journaliser('annulation', 'commandes', (int) $id,
-        $commande['status'] . ' -> cancelled');
-    messageFlash('Commande annulée.');
+    $erreur = changerStatutCommande((int) $id, $commande['status'], 'cancelled');
+    messageFlash($erreur ?? 'Commande annulée.');
     Flight::redirect("/commandes/$id");
 });
 
@@ -1541,7 +1630,7 @@ Flight::route('POST /inscription', function () {
         );
         $stmt->execute([$userId, hashJeton($jeton)]);
         $urlVerification = '/verifier-email/' . rawurlencode($jeton);
-        $_SESSION['verification_link'] = $urlVerification;
+        $_SESSION['verification_link'] = envoyerLienSimule('Vérification', $mail, $urlVerification);
         terminerSoumission($db, $submissionKey, '/verification-en-attente');
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
@@ -1591,7 +1680,9 @@ Flight::route('POST /connexion', function () {
 Flight::route('GET /verification-en-attente', function () {
     afficher('auth/verification', [
         'titre' => 'Vérification nécessaire',
-        'message' => 'Lien de démonstration : ' . ($_SESSION['verification_link'] ?? ''),
+        'message' => ($_SESSION['verification_link'] ?? '') !== ''
+            ? 'Lien de démonstration : ' . $_SESSION['verification_link']
+            : 'Un lien de vérification a été préparé pour votre adresse e-mail.',
     ], 'Vérification de l’adresse');
 });
 
@@ -1639,20 +1730,31 @@ Flight::route('POST /verifier-email/renvoyer', function () {
     if (!verifierJetonCsrf()) return;
     $email = trim((string) (Flight::request()->data->getData()['email'] ?? ''));
     $stmt = Flight::db()->prepare(
-        'SELECT id FROM users WHERE email = ? AND deleted_at IS NULL'
+        'SELECT id, email_verified_at FROM users WHERE email = ? AND deleted_at IS NULL'
     );
     $stmt->execute([$email]);
     $user = $stmt->fetch();
     $message = 'Si le compte existe, un nouveau lien a été préparé.';
 
-    if ($user) {
-        $jeton = creerJetonLong();
+    if ($user && $user['email_verified_at'] === null) {
+        // Pas plus de 3 liens par tranche de 15 minutes
         $stmt = Flight::db()->prepare(
-            'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
-             VALUES (?, ?, datetime("now", "+24 hours"))'
+            'SELECT COUNT(*) FROM email_verification_tokens
+             WHERE user_id = ? AND created_at > datetime("now", "-15 minutes")'
         );
-        $stmt->execute([(int) $user['id'], hashJeton($jeton)]);
-        $message .= ' Mode démonstration : /verifier-email/' . $jeton;
+        $stmt->execute([(int) $user['id']]);
+        if ((int) $stmt->fetchColumn() < 3) {
+            $jeton = creerJetonLong();
+            $stmt = Flight::db()->prepare(
+                'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+                 VALUES (?, ?, datetime("now", "+24 hours"))'
+            );
+            $stmt->execute([(int) $user['id'], hashJeton($jeton)]);
+            $lien = envoyerLienSimule('Vérification', $email, '/verifier-email/' . $jeton);
+            if ($lien !== '') {
+                $message .= ' Mode démonstration : ' . $lien;
+            }
+        }
     }
 
     afficher('auth/verification', [
@@ -1691,9 +1793,11 @@ Flight::route('POST /mot-de-passe-oublie', function () {
                  VALUES (?, ?, datetime("now", "+30 minutes"))'
             );
             $stmt->execute([(int) $user['id'], hashJeton($jeton)]);
-            $messageLien = ' Mode démonstration : /reinitialiser/' . $jeton;
+            $lien = envoyerLienSimule('Réinitialisation', $email, '/reinitialiser/' . $jeton);
+            $messageLien = $lien !== '' ? ' Mode démonstration : ' . $lien : '';
         } else {
-            $messageLien = ' Trop de demandes rapprochées. Réessayez plus tard.';
+            // Même réponse que pour un compte inconnu : on ne révèle pas que le compte existe
+            $messageLien = '';
         }
     } else {
         $messageLien = '';
@@ -1770,8 +1874,8 @@ Flight::route('POST /reinitialiser/@jeton', function ($jeton) {
             (int) $token['user_id'],
         ]);
         $db->prepare(
-            'UPDATE password_reset_tokens SET used_at = datetime("now") WHERE id = ?'
-        )->execute([(int) $token['id']]);
+            'UPDATE password_reset_tokens SET used_at = datetime("now") WHERE user_id = ? AND used_at IS NULL'
+        )->execute([(int) $token['user_id']]);
         $db->commit();
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
@@ -1809,6 +1913,7 @@ Flight::route('POST /admin/utilisateurs/@id:[0-9]+/role', function ($id) {
     if (!exiger(['administrateur'])) return;
     $role = (string) (Flight::request()->data->getData()['role'] ?? '');
     if (!in_array($role, ['utilisateur', 'gestionnaire', 'administrateur'], true)) {
+        Flight::response()->status(403);
         afficher('erreurs/403', [], 'Rôle invalide');
         return;
     }
@@ -1874,7 +1979,7 @@ Flight::route('POST /profil', function () {
         $erreurs['email'] = 'Adresse e-mail invalide.';
     } else {
         $stmt = Flight::db()->prepare(
-            'SELECT 1 FROM users WHERE email = ? AND id != ? AND deleted_at IS NULL'
+            'SELECT 1 FROM users WHERE email = ? AND id != ?'
         );
         $stmt->execute([$email, (int) $_SESSION['user']['id']]);
         if ($stmt->fetch()) {
@@ -1952,6 +2057,13 @@ Flight::route('POST /profil/mot-de-passe', function () {
     );
     $stmt->execute([password_hash($nouveau, PASSWORD_DEFAULT), (int) $_SESSION['user']['id']]);
 
+    // Une demande de réinitialisation encore en attente ne doit plus fonctionner
+    Flight::db()->prepare(
+        'UPDATE password_reset_tokens SET used_at = datetime("now") WHERE user_id = ? AND used_at IS NULL'
+    )->execute([(int) $_SESSION['user']['id']]);
+    session_regenerate_id(true);
+    journaliser('mot_de_passe_modifie', 'users', (int) $_SESSION['user']['id'], 'Changement depuis le profil');
+
     messageFlash('Mot de passe modifié.');
     Flight::redirect('/profil');
 });
@@ -2008,6 +2120,13 @@ Flight::route('POST /preferences', function () {
 
     messageFlash($language === 'mg' ? 'Voatahiry ny safidy.' : 'Préférences enregistrées.');
     Flight::redirect('/preferences');
+});
+
+// Toute adresse inconnue : vraie réponse HTTP 404.
+// (Dans une route, la réponse est tamponnée puis envoyée avec le bon code ;
+// le gestionnaire notFound seul écrivait la page avec le code 200.)
+Flight::route('*', function () {
+    Flight::notFound();
 });
 
 Flight::start();
