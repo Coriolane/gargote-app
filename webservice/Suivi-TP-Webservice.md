@@ -14,7 +14,7 @@
 | Partie | Intitulé | Statut | Temps passé (min) | Commit (hash court) |
 |--------|----------|--------|-------------------|---------------------|
 | 0 | Préparation | À faire | | |
-| 1 | Isoler le modèle | À faire | | |
+| 1 | Isoler le modèle | Fait | | 4d38aec |
 | 2 | Première route API v1 | À faire | | |
 | 3 | Codes HTTP et erreurs JSON | À faire | | |
 | 4 | POST, PUT, DELETE | À faire | | |
@@ -119,6 +119,7 @@ Collez, pour chaque partie terminée, la commande `curl` utilisée et les premi�
 
 | Partie | Difficulté | Solution trouvée (ou question restée ouverte) |
 |--------|------------|-----------------------------------------------|
+| 1 | Les routes sont regroupées dans `index.php`, qui contient aussi du SQL pour d'autres entités. | Les requêtes propres aux commandes (y compris historique, tableau de bord, corbeille et détails client) sont dans `CommandeModel`; le SQL des autres entités reste hors de cette partie. |
 | | | |
 | | | |
 | | | |
@@ -131,6 +132,7 @@ L'IA est autorisée. Notez chaque usage significatif.
 
 | Partie | Outil utilisé | Demande formulée (résumé) | Réponse utilisée telle quelle, adaptée ou rejetée ? | Vérification faite (test, lecture, curl) |
 |--------|---------------|---------------------------|------------------------------------------------------|-------------------------------------------|
+| 1 | Copilot | Extraire les accès aux commandes dans un modèle partagé sans modifier le comportement web. | Adaptée au schéma SQLite et aux règles existantes du projet. | `php -l` sur le modèle et les routes; test SQLite isolé en mémoire couvrant lecture, création, modification, prix historique, statut, corbeille et suppression définitive. |
 | | | | | |
 | | | | | |
 | | | | | |
