@@ -19,7 +19,7 @@
 | 3 | Codes HTTP et erreurs JSON | Fait | | |
 | 4 | POST, PUT, DELETE | Fait | | |
 | 5 | Validation et format d'erreur v1 | Fait | | |
-| 6 | Pourquoi versionner (exercice) | À faire | | |
+| 6 | Pourquoi versionner (exercice) | Fait | | |
 | 7 | Version 2 | À faire | | |
 | 8 | Dépréciation de la v1 | À faire | | |
 | 9 | Documentation | À faire | | |
@@ -94,12 +94,14 @@ Vérification PHP sur SQLite en mémoire, sans modifier la base du projet :
 
 | # | Changement | Compatible ou cassant | Justification (1 phrase) |
 |---|------------|-----------------------|--------------------------|
-| 1 | Ajouter le champ `email` | | |
-| 2 | Renommer `date_cmd` en `date_commande` | | |
-| 3 | Passer `montant` à un objet `{valeur, devise}` | | |
-| 4 | Ajouter le paramètre facultatif `?statut=` | | |
-| 5 | Entourer la liste d'un objet `{ "data": [...] }` | | |
-| 6 | Renvoyer 404 au lieu d'une liste vide | | |
+| 1 | Ajouter le champ `email` | Compatible | L'ajout d'un champ ne change pas les champs déjà lus par les clients existants. |
+| 2 | Renommer `date_cmd` en `date_commande` | Cassant | Les clients qui lisent `date_cmd` ne trouveront plus ce champ. |
+| 3 | Passer `montant` à un objet `{valeur, devise}` | Cassant | Le type et la structure de `montant` changent, ce qui casse les clients qui attendent un nombre. |
+| 4 | Ajouter le paramètre facultatif `?statut=` | Compatible | Les anciens appels sans ce paramètre continuent de fonctionner comme avant. |
+| 5 | Entourer la liste d'un objet `{ "data": [...] }` | Cassant | Les clients qui attendent un tableau à la racine ne pourront plus parcourir la réponse. |
+| 6 | Renvoyer 404 au lieu d'une liste vide | Cassant | Les clients reçoivent un autre statut HTTP et ne peuvent plus traiter le résultat comme une liste vide. |
+
+**Stratégie de versionnement retenue :** version dans l'URL, par exemple `/api/v1/commandes` et `/api/v2/commandes`.
 
 ---
 
