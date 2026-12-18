@@ -15,7 +15,7 @@
 |--------|----------|--------|-------------------|---------------------|
 | 0 | Préparation | À faire | | |
 | 1 | Isoler le modèle | Fait | | 4d38aec |
-| 2 | Première route API v1 | À faire | | |
+| 2 | Première route API v1 | Fait | | |
 | 3 | Codes HTTP et erreurs JSON | À faire | | |
 | 4 | POST, PUT, DELETE | À faire | | |
 | 5 | Validation et format d'erreur v1 | À faire | | |
@@ -34,13 +34,19 @@ Collez, pour chaque partie terminée, la commande `curl` utilisée et les premi�
 ### Partie 2 — `GET /api/v1/commandes`
 
 ```
-(commande + réponse)
+curl.exe -i http://127.0.0.1:8099/api/v1/commandes
+HTTP/1.1 200 OK
+Content-Type: application/json
+Corps : tableau JSON de deux commandes (extrait abrégé).
 ```
 
 ### Partie 3 — 404 JSON
 
 ```
-(commande + réponse)
+curl.exe -i http://127.0.0.1:8099/api/v1/commandes/999999999
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+{"erreur":"Commande introuvable."}
 ```
 
 ### Partie 4 — POST / PUT / DELETE
@@ -86,7 +92,11 @@ Collez, pour chaque partie terminée, la commande `curl` utilisée et les premi�
 
 **Partie 2 — Que renvoie l'API quand la table est vide ? Est-ce du JSON valide ?**
 
-…
+Elle renvoie `[]` avec le statut 200 : c'est un tableau JSON vide valide.
+
+**Partie 2 — Comparez la page `/commandes` et la réponse JSON : quelles données sont identiques, lesquelles diffèrent ?**
+
+Les éléments de résumé viennent du même modèle; la page affiche le HTML et ses contrôles tandis que l'API renvoie un tableau JSON brut. Attention : pour l'instant, l'API n'applique ni les filtres ni la restriction par utilisateur de la page web.
 
 **Partie 7 — Pourquoi n'est-il pas nécessaire de dupliquer le SQL entre la v1 et la v2 ?**
 
@@ -133,6 +143,7 @@ L'IA est autorisée. Notez chaque usage significatif.
 | Partie | Outil utilisé | Demande formulée (résumé) | Réponse utilisée telle quelle, adaptée ou rejetée ? | Vérification faite (test, lecture, curl) |
 |--------|---------------|---------------------------|------------------------------------------------------|-------------------------------------------|
 | 1 | Copilot | Extraire les accès aux commandes dans un modèle partagé sans modifier le comportement web. | Adaptée au schéma SQLite et aux règles existantes du projet. | `php -l` sur le modèle et les routes; test SQLite isolé en mémoire couvrant lecture, création, modification, prix historique, statut, corbeille et suppression définitive. |
+| 2 | Copilot | Ajouter les routes de lecture v1 et réutiliser le modèle. | Adaptée; le paramètre de route est traité comme une chaîne, comme Flight le transmet. | `php -l`; `curl.exe` confirme 200 + `application/json` sur la liste et le détail, ainsi qu'un 404 JSON pour une commande absente. |
 | | | | | |
 | | | | | |
 | | | | | |

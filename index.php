@@ -2,6 +2,7 @@
 require 'vendor/autoload.php';
 require_once __DIR__ . '/models/CommandeModel.php';
 session_start();
+require_once __DIR__ . '/api/routes.php';
 
 // Rôles autorisés pour chaque type d'action (voir le tableau des droits)
 const LECTURE     = ['utilisateur', 'gestionnaire', 'administrateur'];
