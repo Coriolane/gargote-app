@@ -1,5 +1,6 @@
 <?php
 require 'vendor/autoload.php';
+require_once __DIR__ . '/models/CommandeModel.php';
 session_start();
 
 // Rôles autorisés pour chaque type d'action (voir le tableau des droits)
@@ -301,15 +302,7 @@ function trouverClient(string $id): ?array
 
 function trouverCommande(string $id): ?array
 {
-    $stmt = Flight::db()->prepare(
-        'SELECT o.*, c.name AS customer_name, u.name AS user_name
-         FROM orders o
-         JOIN customers c ON c.id = o.customer_id
-         JOIN users u ON u.id = o.user_id
-         WHERE o.id = ? AND o.deleted_at IS NULL'
-    );
-    $stmt->execute([$id]);
-    return $stmt->fetch() ?: null;
+    return CommandeModel::trouver((int) $id);
 }
 
 function peutModifierCommande(array $commande): bool
@@ -384,38 +377,27 @@ function changerStatutCommande(int $commandeId, string $ancien, string $nouveau)
         return 'Changement de statut non autorisé : '
             . statutCommandeFrancais($ancien) . ' vers ' . statutCommandeFrancais($nouveau) . '.';
     }
-    $db = Flight::db();
     $utilisateur = $_SESSION['user'] ?? null;
     try {
-        $db->beginTransaction();
-        $stmt = $db->prepare('UPDATE orders SET status = ? WHERE id = ? AND status = ?');
-        $stmt->execute([$nouveau, $commandeId, $ancien]);
-        if ($stmt->rowCount() !== 1) {
-            $db->rollBack();
-            return 'Le statut a changé entre-temps. Rechargez la page.';
-        }
-        $stmt = $db->prepare(
-            'INSERT INTO order_status_history (order_id, user_id, old_status, new_status) VALUES (?, ?, ?, ?)'
+        $change = CommandeModel::changerStatut(
+            $commandeId,
+            $ancien,
+            $nouveau,
+            $utilisateur ? (int) $utilisateur['id'] : null
         );
-        $stmt->execute([$commandeId, $utilisateur ? (int) $utilisateur['id'] : null, $ancien, $nouveau]);
-        $db->commit();
     } catch (Throwable $exception) {
-        if ($db->inTransaction()) $db->rollBack();
         return 'Impossible de modifier le statut de la commande.';
     }
-    journaliser($nouveau === 'cancelled' ? 'annulation' : 'changement_statut', 'commandes', $commandeId,
-        $ancien . ' -> ' . $nouveau);
+    if (!$change) {
+        return 'Le statut a changé entre-temps. Rechargez la page.';
+    }
     return null;
 }
 
 // Clients proposables dans un formulaire de commande (hors corbeille)
 function clientsChoisissables(?int $inclureId = null): array
 {
-    $stmt = Flight::db()->prepare(
-        'SELECT id, name FROM customers WHERE deleted_at IS NULL OR id = ? ORDER BY name'
-    );
-    $stmt->execute([$inclureId ?? 0]);
-    return $stmt->fetchAll();
+    return CommandeModel::clientsChoisissables($inclureId);
 }
 
 // Page 404 personnalisée
@@ -498,7 +480,6 @@ Flight::route('GET /tableau-de-bord', function () {
         $periode = 'jour';
     }
 
-    $db = Flight::db();
     $aujourdhui = date('Y-m-d');
     if ($periode === '7jours') {
         $debut = date('Y-m-d', strtotime('-6 days'));
@@ -510,56 +491,9 @@ Flight::route('GET /tableau-de-bord', function () {
         $debut = $aujourdhui;
     }
 
-    $stmt = $db->prepare(
-        'SELECT COUNT(*) FROM orders
-         WHERE deleted_at IS NULL
-           AND date(created_at) BETWEEN date(?) AND date(?)'
-    );
-    $stmt->execute([$debut, $aujourdhui]);
-    $commandesPeriode = (int) $stmt->fetchColumn();
+    $statistiquesCommandes = CommandeModel::commandesPourTableauDeBord($debut, $aujourdhui);
 
-    $stmt = $db->prepare(
-        'SELECT COUNT(*) FROM orders
-         WHERE deleted_at IS NULL
-           AND status IN ("draft", "validated")
-           AND date(created_at) BETWEEN date(?) AND date(?)'
-    );
-    $stmt->execute([$debut, $aujourdhui]);
-    $commandesEnAttente = (int) $stmt->fetchColumn();
-
-    $stmt = $db->prepare(
-        'SELECT COALESCE(SUM(l.quantity * l.unit_price), 0)
-         FROM orders o
-         JOIN order_lines l ON l.order_id = o.id
-         WHERE o.deleted_at IS NULL
-           AND o.status = "delivered"
-           AND date(o.created_at) BETWEEN date(?) AND date(?)'
-    );
-    $stmt->execute([$debut, $aujourdhui]);
-    $chiffreAffaires = (int) $stmt->fetchColumn();
-
-    $stmt = $db->prepare(
-        'SELECT COUNT(*) FROM orders
-         WHERE deleted_at IS NULL
-           AND date(created_at) = date(?)'
-    );
-    $stmt->execute([$aujourdhui]);
-    $commandesDuJour = (int) $stmt->fetchColumn();
-
-    $stmt = $db->prepare(
-        'SELECT date(o.created_at) AS jour,
-                COALESCE(SUM(l.quantity * l.unit_price), 0) AS total
-         FROM orders o
-         JOIN order_lines l ON l.order_id = o.id
-         WHERE o.deleted_at IS NULL
-           AND o.status = "delivered"
-           AND date(o.created_at) BETWEEN date(?) AND date(?)
-         GROUP BY date(o.created_at)
-         ORDER BY jour'
-    );
-    $stmt->execute([$debut, $aujourdhui]);
-    $evolution = $stmt->fetchAll();
-
+    $db = Flight::db();
     $stmt = $db->prepare(
         'SELECT COUNT(*) FROM products
          WHERE deleted_at IS NULL AND stock < ?'
@@ -567,24 +501,17 @@ Flight::route('GET /tableau-de-bord', function () {
     $stmt->execute([SEUIL_STOCK_BAS]);
     $produitsStockBas = (int) $stmt->fetchColumn();
 
-    $commandesEnRetard = (int) $db->query(
-        'SELECT COUNT(*) FROM orders
-         WHERE deleted_at IS NULL
-           AND status IN ("draft", "validated")
-           AND datetime(created_at) < datetime("now", "-1 day")'
-    )->fetchColumn();
-
     afficher('tableau-de-bord/index', [
         'periode' => $periode,
         'debut' => $debut,
         'fin' => $aujourdhui,
-        'commandesPeriode' => $commandesPeriode,
-        'commandesDuJour' => $commandesDuJour,
-        'commandesEnAttente' => $commandesEnAttente,
-        'chiffreAffaires' => $chiffreAffaires,
-        'evolution' => $evolution,
+        'commandesPeriode' => $statistiquesCommandes['commandesPeriode'],
+        'commandesDuJour' => $statistiquesCommandes['commandesDuJour'],
+        'commandesEnAttente' => $statistiquesCommandes['commandesEnAttente'],
+        'chiffreAffaires' => $statistiquesCommandes['chiffreAffaires'],
+        'evolution' => $statistiquesCommandes['evolution'],
         'produitsStockBas' => $produitsStockBas,
-        'commandesEnRetard' => $commandesEnRetard,
+        'commandesEnRetard' => $statistiquesCommandes['commandesEnRetard'],
         'seuilStockBas' => SEUIL_STOCK_BAS,
     ], t('nav.dashboard'));
 });
@@ -597,7 +524,7 @@ Flight::route('GET /corbeille', function () {
     afficher('corbeille/liste', [
         'clients' => $db->query('SELECT id, name, deleted_at FROM customers WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC')->fetchAll(),
         'produits' => $db->query('SELECT id, name, deleted_at FROM products WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC')->fetchAll(),
-        'commandes' => $db->query('SELECT id, deleted_at FROM orders WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC')->fetchAll(),
+        'commandes' => CommandeModel::corbeille(),
     ], 'Corbeille');
 });
 
@@ -619,9 +546,14 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/restaurer', function ($
     }
     $db = Flight::db();
 
-    $stmt = $db->prepare("SELECT * FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
-    $stmt->execute([$id]);
-    $element = $stmt->fetch();
+    $element = $entite === 'commandes'
+        ? CommandeModel::trouverDansCorbeille((int) $id)
+        : null;
+    if ($entite !== 'commandes') {
+        $stmt = $db->prepare("SELECT * FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
+        $stmt->execute([$id]);
+        $element = $stmt->fetch();
+    }
     if (!$element) {
         messageFlash('Élément introuvable dans la corbeille.');
         Flight::redirect('/corbeille');
@@ -629,20 +561,27 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/restaurer', function ($
     }
 
     // Une commande ne revient pas si son client est encore supprimé
-    if ($entite === 'commandes') {
-        $stmt = $db->prepare('SELECT 1 FROM customers WHERE id = ? AND deleted_at IS NULL');
-        $stmt->execute([$element['customer_id']]);
-        if (!$stmt->fetch()) {
-            messageFlash('Impossible de restaurer cette commande : restaurez d\'abord son client.');
-            Flight::redirect('/corbeille');
-            return;
-        }
+    if ($entite === 'commandes' && !CommandeModel::clientActif((int) $element['customer_id'])) {
+        messageFlash('Impossible de restaurer cette commande : restaurez d\'abord son client.');
+        Flight::redirect('/corbeille');
+        return;
     }
 
-    $stmt = $db->prepare("UPDATE $table SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL");
-    $stmt->execute([$id]);
-    if ($stmt->rowCount() === 1) {
-        journaliser('restauration', $entite, (int) $id, 'Restauration depuis la corbeille');
+    if ($entite === 'commandes') {
+        $utilisateur = $_SESSION['user'] ?? null;
+        $restaure = CommandeModel::restaurer(
+            (int) $id,
+            $utilisateur ? (int) $utilisateur['id'] : null
+        );
+    } else {
+        $stmt = $db->prepare("UPDATE $table SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL");
+        $stmt->execute([$id]);
+        $restaure = $stmt->rowCount() === 1;
+    }
+    if ($restaure) {
+        if ($entite !== 'commandes') {
+            journaliser('restauration', $entite, (int) $id, 'Restauration depuis la corbeille');
+        }
         messageFlash('Élément restauré.');
     } else {
         messageFlash('Aucun élément restauré.');
@@ -660,9 +599,15 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/supprimer', function ($
     }
     $db = Flight::db();
 
-    $stmt = $db->prepare("SELECT 1 FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
-    $stmt->execute([$id]);
-    if (!$stmt->fetch()) {
+    $dansCorbeille = $entite === 'commandes'
+        ? (bool) CommandeModel::trouverDansCorbeille((int) $id)
+        : false;
+    if ($entite !== 'commandes') {
+        $stmt = $db->prepare("SELECT 1 FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
+        $stmt->execute([$id]);
+        $dansCorbeille = (bool) $stmt->fetch();
+    }
+    if (!$dansCorbeille) {
         messageFlash('Élément introuvable dans la corbeille : rien n\'a été supprimé.');
         Flight::redirect('/corbeille');
         return;
@@ -670,17 +615,13 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/supprimer', function ($
 
     // Données liées : on bloque tant qu'une commande (même dans la corbeille) y fait référence
     if ($entite === 'clients') {
-        $stmt = $db->prepare('SELECT 1 FROM orders WHERE customer_id = ?');
-        $stmt->execute([$id]);
-        if ($stmt->fetch()) {
+        if (CommandeModel::clientADesCommandes((int) $id)) {
             messageFlash('Impossible : ce client a des commandes (même dans la corbeille). Supprimez-les d\'abord définitivement.');
             Flight::redirect('/corbeille');
             return;
         }
     } elseif ($entite === 'produits') {
-        $stmt = $db->prepare('SELECT 1 FROM order_lines WHERE product_id = ?');
-        $stmt->execute([$id]);
-        if ($stmt->fetch()) {
+        if (CommandeModel::produitUtiliseDansCommande((int) $id)) {
             messageFlash('Impossible : ce produit apparaît dans une commande.');
             Flight::redirect('/corbeille');
             return;
@@ -688,10 +629,21 @@ Flight::route('POST /corbeille/@entite:[a-z]+/@id:[0-9]+/supprimer', function ($
     }
 
     try {
-        $stmt = $db->prepare("DELETE FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
-        $stmt->execute([$id]);
-        if ($stmt->rowCount() === 1) {
-            journaliser('suppression_definitive', $entite, (int) $id, 'Suppression définitive depuis la corbeille');
+        if ($entite === 'commandes') {
+            $utilisateur = $_SESSION['user'] ?? null;
+            $supprime = CommandeModel::supprimerDefinitivement(
+                (int) $id,
+                $utilisateur ? (int) $utilisateur['id'] : null
+            );
+        } else {
+            $stmt = $db->prepare("DELETE FROM $table WHERE id = ? AND deleted_at IS NOT NULL");
+            $stmt->execute([$id]);
+            $supprime = $stmt->rowCount() === 1;
+        }
+        if ($supprime) {
+            if ($entite !== 'commandes') {
+                journaliser('suppression_definitive', $entite, (int) $id, 'Suppression définitive depuis la corbeille');
+            }
             messageFlash('Élément supprimé définitivement.');
         } else {
             messageFlash('Aucun élément supprimé.');
@@ -929,65 +881,18 @@ Flight::route('POST /produits/@id:[0-9]+/modifier', function ($id) {
 Flight::route('GET /commandes', function () {
     if (!exiger(LECTURE)) return;
 
-    $db = Flight::db();
     $utilisateur = $_SESSION['user'];
-    $query = Flight::request()->query;
+    $query = Flight::request()->query->getData();
     $recherche = trim((string) ($query['q'] ?? ''));
     $statut = (string) ($query['statut'] ?? '');
     $date = (string) ($query['date'] ?? '');
     $retard = (string) ($query['retard'] ?? '') === '1';
     $sort = (string) ($query['sort'] ?? 'created_at');
     $direction = strtolower((string) ($query['dir'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
-    $colonnes = [
-        'id' => 'o.id',
-        'customer' => 'c.name',
-        'status' => 'o.status',
-        'total' => 'total',
-        'created_at' => 'o.created_at',
-    ];
-    $colonneSql = $colonnes[$sort] ?? $colonnes['created_at'];
-    $params = [];
-    $where = '';
-
-    if (!in_array($utilisateur['role'], ['gestionnaire', 'administrateur'], true)) {
-        $where = ' WHERE o.user_id = ?';
-        $params[] = (int) $utilisateur['id'];
-    }
-    $where .= ($where === '' ? ' WHERE o.deleted_at IS NULL' : ' AND o.deleted_at IS NULL');
-    if ($recherche !== '') {
-        $where .= ($where === '' ? ' WHERE ' : ' AND ') . '(c.name LIKE ? OR u.name LIKE ?)';
-        $params[] = '%' . $recherche . '%';
-        $params[] = '%' . $recherche . '%';
-    }
-    if (in_array($statut, ['draft', 'validated', 'delivered', 'cancelled'], true)) {
-        $where .= ($where === '' ? ' WHERE ' : ' AND ') . 'o.status = ?';
-        $params[] = $statut;
-    }
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-        $where .= ($where === '' ? ' WHERE ' : ' AND ') . 'date(o.created_at) = date(?)';
-        $params[] = $date;
-    }
-    if ($retard) {
-        $where .= ($where === '' ? ' WHERE ' : ' AND ')
-            . 'o.status IN ("draft", "validated")
-               AND datetime(o.created_at) < datetime("now", "-1 day")';
-    }
-
-    $stmt = $db->prepare(
-        'SELECT o.id, o.status, o.created_at, c.name AS customer_name, u.name AS user_name,
-                COALESCE(SUM(l.quantity * l.unit_price), 0) AS total
-         FROM orders o
-         JOIN customers c ON c.id = o.customer_id
-         JOIN users u ON u.id = o.user_id
-         LEFT JOIN order_lines l ON l.order_id = o.id'
-        . $where
-        . ' GROUP BY o.id
-         ORDER BY ' . $colonneSql . ' ' . $direction
-    );
-    $stmt->execute($params);
+    $commandes = CommandeModel::lister($query, $utilisateur);
 
     afficher('commandes/liste', [
-        'commandes' => $stmt->fetchAll(),
+        'commandes' => $commandes,
         'recherche' => $recherche,
         'statut' => $statut,
         'date' => $date,
@@ -1006,11 +911,7 @@ Flight::route('GET /commandes/nouveau', function () {
         'lignes' => [['product_id' => '', 'quantity' => 1]],
         'submissionKey' => nouvelleCleSoumission(),
         'clients' => clientsChoisissables(),
-        'produits' => Flight::db()->query(
-            'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
-             FROM products p JOIN categories c ON c.id = p.category_id
-             WHERE p.deleted_at IS NULL AND p.stock > 0 ORDER BY p.name'
-        )->fetchAll(),
+        'produits' => CommandeModel::produitsChoisissables(),
         'erreurs' => [],
         'action' => '/commandes',
         'titreForm' => 'Nouvelle commande',
@@ -1044,11 +945,7 @@ Flight::route('POST /commandes', function () {
     foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
         $productId = (int) ($productIds[$index] ?? 0);
         $quantity = (int) ($quantities[$index] ?? 0);
-        $stmt = $db->prepare(
-            'SELECT id, name, price, stock FROM products WHERE id = ? AND deleted_at IS NULL'
-        );
-        $stmt->execute([$productId]);
-        $produit = $stmt->fetch();
+        $produit = CommandeModel::produitDisponible($productId);
 
         if (!$produit) {
             $erreurs['lignes'] = 'Une ligne contient un produit invalide.';
@@ -1081,11 +978,7 @@ Flight::route('POST /commandes', function () {
                 ];
             }, array_keys(is_array($productIds) ? $productIds : [])),
             'clients' => clientsChoisissables(),
-            'produits' => $db->query(
-                'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
-                 FROM products p JOIN categories c ON c.id = p.category_id
-                 WHERE p.deleted_at IS NULL AND p.stock > 0 ORDER BY p.name'
-            )->fetchAll(),
+            'produits' => CommandeModel::produitsChoisissables(),
             'erreurs' => $erreurs,
             'action' => '/commandes',
             'titreForm' => 'Nouvelle commande',
@@ -1098,33 +991,11 @@ Flight::route('POST /commandes', function () {
             redirigerSiSoumissionTraitee($db, $submissionKey);
             return;
         }
-        $stmt = $db->prepare(
-            'INSERT INTO orders (customer_id, user_id, status) VALUES (?, ?, ?)'
-        );
-        $stmt->execute([
-            $customerId,
-            (int) $_SESSION['user']['id'],
-            'draft',
+        $orderId = CommandeModel::creer([
+            'customer_id' => $customerId,
+            'user_id' => (int) $_SESSION['user']['id'],
+            'lines' => $lignesValides,
         ]);
-        $orderId = (int) $db->lastInsertId();
-        $stmt = $db->prepare(
-            'INSERT INTO order_status_history (order_id, user_id, old_status, new_status)
-             VALUES (?, ?, NULL, ?)'
-        );
-        $stmt->execute([$orderId, (int) $_SESSION['user']['id'], 'draft']);
-
-        $stmt = $db->prepare(
-            'INSERT INTO order_lines (order_id, product_id, quantity, unit_price)
-             VALUES (?, ?, ?, ?)'
-        );
-        foreach ($lignesValides as $ligne) {
-            $stmt->execute([
-                $orderId,
-                $ligne['product_id'],
-                $ligne['quantity'],
-                $ligne['unit_price'],
-            ]);
-        }
         terminerSoumission($db, $submissionKey, "/commandes/$orderId");
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
@@ -1154,27 +1025,10 @@ Flight::route('GET /commandes/@id:[0-9]+', function ($id) {
         return;
     }
 
-    $stmt = Flight::db()->prepare(
-        'SELECT l.*, p.name AS product_name
-         FROM order_lines l JOIN products p ON p.id = l.product_id
-         WHERE l.order_id = ? ORDER BY l.id'
-    );
-    $stmt->execute([$id]);
-    $lignes = $stmt->fetchAll();
-    $stmt = Flight::db()->prepare(
-        'SELECT h.*, u.name AS user_name
-         FROM order_status_history h
-         LEFT JOIN users u ON u.id = h.user_id
-         WHERE h.order_id = ?
-         ORDER BY h.changed_at ASC, h.id ASC'
-    );
-    $stmt->execute([$id]);
-    $historiqueStatuts = $stmt->fetchAll();
-
     afficher('commandes/detail', [
         'commande' => $commande,
-        'lignes' => $lignes,
-        'historiqueStatuts' => $historiqueStatuts,
+        'lignes' => CommandeModel::lignes((int) $id),
+        'historiqueStatuts' => CommandeModel::historiqueStatuts((int) $id),
     ], 'Commande #' . $id);
 });
 
@@ -1193,18 +1047,11 @@ Flight::route('GET /commandes/@id:[0-9]+/modifier', function ($id) {
         return;
     }
 
-    $stmt = Flight::db()->prepare('SELECT product_id, quantity FROM order_lines WHERE order_id = ? ORDER BY id');
-    $stmt->execute([$id]);
-
     afficher('commandes/formulaire', [
         'commande' => ['customer_id' => $commande['customer_id']],
-        'lignes' => $stmt->fetchAll(),
+        'lignes' => CommandeModel::lignesPourModification((int) $id),
         'clients' => clientsChoisissables((int) $commande['customer_id']),
-        'produits' => Flight::db()->query(
-            'SELECT p.id, p.name, p.price, p.stock, c.name AS category_name
-             FROM products p JOIN categories c ON c.id = p.category_id
-             WHERE p.deleted_at IS NULL ORDER BY p.name'
-        )->fetchAll(),
+        'produits' => CommandeModel::produitsChoisissables(true),
         'erreurs' => [],
         'action' => "/commandes/$id/modifier",
         'titreForm' => 'Modifier la commande #' . $id,
@@ -1239,9 +1086,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
     foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
         $productId = (int) ($productIds[$index] ?? 0);
         $quantity = (int) ($quantities[$index] ?? 0);
-        $stmt = $db->prepare('SELECT id, name, price, stock FROM products WHERE id = ? AND deleted_at IS NULL');
-        $stmt->execute([$productId]);
-        $produit = $stmt->fetch();
+        $produit = CommandeModel::produitDisponible($productId);
         if (!$produit) {
             $erreurs['lignes'] = 'Une ligne contient un produit invalide.';
         } elseif ($quantity <= 0) {
@@ -1260,7 +1105,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
                 return ['product_id' => $productIds[$index] ?? '', 'quantity' => $quantities[$index] ?? 1];
             }, array_keys(is_array($productIds) ? $productIds : [])),
             'clients' => clientsChoisissables((int) $commande['customer_id']),
-            'produits' => $db->query('SELECT p.id, p.name, p.price, p.stock, c.name AS category_name FROM products p JOIN categories c ON c.id = p.category_id WHERE p.deleted_at IS NULL ORDER BY p.name')->fetchAll(),
+            'produits' => CommandeModel::produitsChoisissables(true),
             'erreurs' => $erreurs,
             'action' => "/commandes/$id/modifier",
             'titreForm' => 'Modifier la commande #' . $id,
@@ -1269,25 +1114,11 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
         return;
     }
 
-    // Un produit déjà présent dans la commande garde son prix d'origine ;
-    // seuls les nouveaux produits prennent le prix actuel du catalogue.
-    $stmt = $db->prepare('SELECT product_id, unit_price FROM order_lines WHERE order_id = ? ORDER BY id');
-    $stmt->execute([$id]);
-    $prixConserves = [];
-    foreach ($stmt->fetchAll() as $ancienne) {
-        $prixConserves[(int) $ancienne['product_id']] ??= (int) $ancienne['unit_price'];
-    }
-
     try {
-        $db->beginTransaction();
-        $db->prepare('DELETE FROM order_lines WHERE order_id = ?')->execute([$id]);
-        $stmt = $db->prepare(
-            'INSERT INTO order_lines (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)'
-        );
-        foreach ($lignesValides as [$productId, $quantity, $unitPrice]) {
-            $stmt->execute([$id, $productId, $quantity, $prixConserves[$productId] ?? $unitPrice]);
-        }
-        $db->commit();
+        $lines = array_map(function (array $line): array {
+            return ['product_id' => $line[0], 'quantity' => $line[1], 'unit_price' => $line[2]];
+        }, $lignesValides);
+        CommandeModel::modifier((int) $id, $lines);
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
         messageFlash('Impossible de modifier la commande.');
@@ -1348,12 +1179,15 @@ Flight::route('POST /commandes/@id:[0-9]+/supprimer', function ($id) {
         Flight::notFound();
         return;
     }
-    $stmt = Flight::db()->prepare(
-        'UPDATE orders SET deleted_at = datetime("now") WHERE id = ? AND deleted_at IS NULL'
-    );
-    $stmt->execute([$id]);
-    journaliser('suppression_logique', 'commandes', (int) $id, 'Commande déplacée dans la corbeille');
-    messageFlash('Commande déplacée dans la corbeille.');
+    $utilisateur = $_SESSION['user'] ?? null;
+    if (CommandeModel::supprimer(
+        (int) $id,
+        $utilisateur ? (int) $utilisateur['id'] : null
+    )) {
+        messageFlash('Commande déplacée dans la corbeille.');
+    } else {
+        messageFlash('La commande a déjà été supprimée.');
+    }
     Flight::redirect('/commandes');
 });
 
@@ -1429,21 +1263,9 @@ Flight::route('GET /clients/@id:[0-9]+', function ($id) {
         return;
     }
 
-    // Une seule requête pour toutes les commandes et leur total (évite le problème N+1)
-    $stmt = $db->prepare(
-        'SELECT o.id, o.status, o.created_at,
-                COALESCE(SUM(l.quantity * l.unit_price), 0) AS total
-         FROM orders o
-         LEFT JOIN order_lines l ON l.order_id = o.id
-         WHERE o.customer_id = ? AND o.deleted_at IS NULL
-         GROUP BY o.id
-         ORDER BY o.created_at DESC'
-    );
-    $stmt->execute([$id]);
-
     afficher('clients/detail', [
         'client'    => $client,
-        'commandes' => $stmt->fetchAll(),
+        'commandes' => CommandeModel::commandesDuClient((int) $id),
     ], $client['name']);
 });
 
