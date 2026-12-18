@@ -173,6 +173,84 @@ class CommandeModel
         return $stmt->fetch() ?: null;
     }
 
+    private static function entierPositif($value): ?int
+    {
+        if (!is_int($value) && !is_string($value)) {
+            return null;
+        }
+
+        $integer = filter_var($value, FILTER_VALIDATE_INT);
+        return $integer !== false && $integer > 0 ? $integer : null;
+    }
+
+    public static function valider(array $data): array
+    {
+        $errors = [];
+        if (array_key_exists('customer_id', $data)) {
+            $customerId = self::entierPositif($data['customer_id']);
+            if ($customerId === null || !self::clientActif($customerId)) {
+                $errors['customer_id'] = 'Choisissez un client valide.';
+            }
+        }
+
+        $lines = $data['lines'] ?? null;
+        if (!is_array($lines) || $lines === []) {
+            $errors['lines'] = 'Ajoutez au moins une ligne à la commande.';
+            return $errors;
+        }
+
+        foreach ($lines as $line) {
+            if (!is_array($line)) {
+                $errors['lines'] = 'Une ligne contient un produit invalide.';
+                continue;
+            }
+
+            $productId = self::entierPositif($line['product_id'] ?? null);
+            $quantity = self::entierPositif($line['quantity'] ?? null);
+            if ($productId === null) {
+                $errors['lines'] = 'Une ligne contient un produit invalide.';
+                continue;
+            }
+            if ($quantity === null) {
+                $errors['lines'] = 'Chaque quantité doit être supérieure à zéro.';
+                continue;
+            }
+
+            $product = self::produitDisponible($productId);
+            if ($product === null) {
+                $errors['lines'] = 'Une ligne contient un produit invalide.';
+                continue;
+            }
+            if ($quantity > (int) $product['stock']) {
+                $errors['lines'] = 'La quantité demandée dépasse le stock disponible pour '
+                    . $product['name'] . '.';
+            }
+        }
+
+        return $errors;
+    }
+
+    public static function lignesAvecPrixCatalogue(array $lines): array
+    {
+        $preparedLines = [];
+        foreach ($lines as $line) {
+            $productId = (int) $line['product_id'];
+            $quantity = (int) $line['quantity'];
+            $product = self::produitDisponible($productId);
+            if ($product === null || $quantity > (int) $product['stock']) {
+                throw new DomainException('Le produit ou son stock a changé après la validation.');
+            }
+
+            $preparedLines[] = [
+                'product_id' => $productId,
+                'quantity' => $quantity,
+                'unit_price' => (int) $product['price'],
+            ];
+        }
+
+        return $preparedLines;
+    }
+
     public static function creer(array $data): int
     {
         return self::transaction(function (PDO $db) use ($data): int {

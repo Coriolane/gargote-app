@@ -35,19 +35,22 @@ class CommandeControllerV1
             return;
         }
 
-        $customerId = filter_var($data['customer_id'] ?? null, FILTER_VALIDATE_INT);
-        if ($customerId === false || $customerId <= 0 || !CommandeModel::clientActif($customerId)) {
-            Reponse::erreur('Choisissez un client valide.', 400);
+        $data['customer_id'] = $data['customer_id'] ?? null;
+        $errors = CommandeModel::valider($data);
+        if ($errors !== []) {
+            Reponse::erreur(self::messageErreurs($errors), 400);
             return;
         }
 
-        $lines = self::lignesValides($data);
-        if ($lines === null) {
+        try {
+            $lines = CommandeModel::lignesAvecPrixCatalogue($data['lines']);
+        } catch (DomainException) {
+            Reponse::erreur('Le produit ou son stock a changé après la validation.', 400);
             return;
         }
 
         $id = CommandeModel::creer([
-            'customer_id' => $customerId,
+            'customer_id' => (int) $data['customer_id'],
             'user_id' => (int) $utilisateur['id'],
             'lines' => $lines,
         ]);
@@ -87,8 +90,16 @@ class CommandeControllerV1
         if ($data === null) {
             return;
         }
-        $lines = self::lignesValides($data);
-        if ($lines === null) {
+        unset($data['customer_id']);
+        $errors = CommandeModel::valider($data);
+        if ($errors !== []) {
+            Reponse::erreur(self::messageErreurs($errors), 400);
+            return;
+        }
+        try {
+            $lines = CommandeModel::lignesAvecPrixCatalogue($data['lines']);
+        } catch (DomainException) {
+            Reponse::erreur('Le produit ou son stock a changé après la validation.', 400);
             return;
         }
 
@@ -171,45 +182,13 @@ class CommandeControllerV1
         return $data;
     }
 
-    private static function lignesValides(array $data): ?array
+    private static function messageErreurs(array $errors): string
     {
-        $rawLines = $data['lines'] ?? null;
-        if (!is_array($rawLines) || $rawLines === []) {
-            Reponse::erreur('Ajoutez au moins une ligne à la commande.', 400);
-            return null;
+        $messages = [];
+        foreach ($errors as $field => $message) {
+            $messages[] = $field . ' : ' . $message;
         }
 
-        $lines = [];
-        foreach ($rawLines as $rawLine) {
-            if (!is_array($rawLine)) {
-                Reponse::erreur('Une ligne contient un produit invalide.', 400);
-                return null;
-            }
-
-            $productId = filter_var($rawLine['product_id'] ?? null, FILTER_VALIDATE_INT);
-            $quantity = filter_var($rawLine['quantity'] ?? null, FILTER_VALIDATE_INT);
-            if ($productId === false || $productId <= 0 || $quantity === false || $quantity <= 0) {
-                Reponse::erreur('Chaque ligne doit avoir un produit et une quantité valides.', 400);
-                return null;
-            }
-
-            $product = CommandeModel::produitDisponible($productId);
-            if ($product === null) {
-                Reponse::erreur('Une ligne contient un produit invalide.', 400);
-                return null;
-            }
-            if ($quantity > (int) $product['stock']) {
-                Reponse::erreur('La quantité demandée dépasse le stock disponible.', 400);
-                return null;
-            }
-
-            $lines[] = [
-                'product_id' => $productId,
-                'quantity' => $quantity,
-                'unit_price' => (int) $product['price'],
-            ];
-        }
-
-        return $lines;
+        return implode('; ', $messages);
     }
 }

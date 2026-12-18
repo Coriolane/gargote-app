@@ -18,7 +18,7 @@
 | 2 | Première route API v1 | Fait | | |
 | 3 | Codes HTTP et erreurs JSON | Fait | | |
 | 4 | POST, PUT, DELETE | Fait | | |
-| 5 | Validation et format d'erreur v1 | À faire | | |
+| 5 | Validation et format d'erreur v1 | Fait | | |
 | 6 | Pourquoi versionner (exercice) | À faire | | |
 | 7 | Version 2 | À faire | | |
 | 8 | Dépréciation de la v1 | À faire | | |
@@ -70,7 +70,10 @@ DELETE /api/v1/commandes/3 -> 204 No Content (sans corps)
 ### Partie 5 — Validation (400)
 
 ```
-(commande + réponse)
+Vérification PHP sur SQLite en mémoire, sans modifier la base du projet :
+- cas valides et invalides : client, ligne vide, produit, quantité, stock disponible
+- POST invalide : 400 avec un objet JSON contenant une seule clé `erreur`
+- POST valide : 201 ; PUT valide : 200
 ```
 
 ### Partie 7 — Liste v2 avec pagination et filtre
@@ -159,6 +162,7 @@ L'IA est autorisée. Notez chaque usage significatif.
 | 2 | Copilot | aide avec les routes de lecture v1 | Adaptée; le paramètre de route est traité comme une chaîne, comme Flight le transmet. | `php -l`; `curl.exe` confirme 200 + `application/json` sur la liste et le détail, ainsi qu'un 404 JSON pour une commande absente. |
 | 3 | Copilot | aide à centraliser les réponses JSON et renvoyer du JSON pour les routes API inexistantes. | Adaptée à FlightPHP et au gestionnaire 404 HTML existant. | `php -l`; `curl.exe` confirme 404 JSON pour commande absente et route API inconnue; une route inconnue hors API conserve la page HTML 404. |
 | 4 | Copilot | aide avec l'ajout  POST, PUT et DELETE | Adaptée au schéma réel et aux règles de rôle/CSRF du projet. | `php -l`; tests sur copie isolée par HTTP vérifient 201 + `Location`, PUT 200, DELETE 204 sans corps, ainsi que l'authentification et le CSRF. |
+| 5 | Copilot | aide avec la partage de la validation des commandes entre l'API et les formulaires web. | Adaptée aux champs et règles métier de Gargote. | `php -l`; vérification isolée sur SQLite en mémoire des cas invalides, de la réponse API 400, du POST 201 et du PUT 200. |
 | | | | | |
 | | | | | |
 | | | | | |

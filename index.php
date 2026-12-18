@@ -401,6 +401,25 @@ function clientsChoisissables(?int $inclureId = null): array
     return CommandeModel::clientsChoisissables($inclureId);
 }
 
+function lignesDepuisFormulaire($productIds, $quantities): array
+{
+    if (!is_array($productIds)) {
+        return [];
+    }
+    if (!is_array($quantities)) {
+        $quantities = [];
+    }
+
+    $lines = [];
+    foreach ($productIds as $index => $productId) {
+        $lines[] = [
+            'product_id' => $productId,
+            'quantity' => $quantities[$index] ?? null,
+        ];
+    }
+    return $lines;
+}
+
 // Page 404 personnalisée
 Flight::map('notFound', function () {
     if (str_starts_with(Flight::request()->url, '/api')) {
@@ -935,42 +954,18 @@ Flight::route('POST /commandes', function () {
     $customerId = (int) ($post['customer_id'] ?? 0);
     $productIds = $post['product_id'] ?? [];
     $quantities = $post['quantity'] ?? [];
-    $erreurs = [];
+    $formLines = lignesDepuisFormulaire($productIds, $quantities);
+    $erreurs = CommandeModel::valider([
+        'customer_id' => $customerId,
+        'lines' => $formLines,
+    ]);
 
     if ($submissionKey === '') {
         $erreurs['_soumission'] = 'Formulaire invalide ou expiré. Rechargez la page avant de réessayer.';
     }
-    if (!trouverClient((string) $customerId)) {
-        $erreurs['customer_id'] = 'Choisissez un client valide.';
-    }
-    if (!is_array($productIds) || !is_array($quantities) || count($productIds) === 0) {
-        $erreurs['lignes'] = 'Ajoutez au moins une ligne à la commande.';
-    }
-
-    $lignesValides = [];
-    foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
-        $productId = (int) ($productIds[$index] ?? 0);
-        $quantity = (int) ($quantities[$index] ?? 0);
-        $produit = CommandeModel::produitDisponible($productId);
-
-        if (!$produit) {
-            $erreurs['lignes'] = 'Une ligne contient un produit invalide.';
-            continue;
-        }
-        if ($quantity <= 0) {
-            $erreurs['lignes'] = 'Chaque quantité doit être supérieure à zéro.';
-            continue;
-        }
-        if ($quantity > (int) $produit['stock']) {
-            $erreurs['lignes'] = 'La quantité demandée dépasse le stock disponible pour ' . $produit['name'] . '.';
-            continue;
-        }
-
-        $lignesValides[] = [
-            'product_id' => $productId,
-            'quantity' => $quantity,
-            'unit_price' => (int) $produit['price'],
-        ];
+    if (isset($erreurs['lines'])) {
+        $erreurs['lignes'] = $erreurs['lines'];
+        unset($erreurs['lines']);
     }
 
     if ($erreurs) {
@@ -997,10 +992,11 @@ Flight::route('POST /commandes', function () {
             redirigerSiSoumissionTraitee($db, $submissionKey);
             return;
         }
+        $lines = CommandeModel::lignesAvecPrixCatalogue($formLines);
         $orderId = CommandeModel::creer([
             'customer_id' => $customerId,
             'user_id' => (int) $_SESSION['user']['id'],
-            'lines' => $lignesValides,
+            'lines' => $lines,
         ]);
         terminerSoumission($db, $submissionKey, "/commandes/$orderId");
     } catch (Throwable $exception) {
@@ -1082,26 +1078,13 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
     $post = Flight::request()->data->getData();
     $productIds = $post['product_id'] ?? [];
     $quantities = $post['quantity'] ?? [];
-    $lignesValides = [];
-    $erreurs = [];
+    $formLines = lignesDepuisFormulaire($productIds, $quantities);
+    $erreurs = CommandeModel::valider(['lines' => $formLines]);
     $db = Flight::db();
 
-    if (!is_array($productIds) || count($productIds) === 0) {
-        $erreurs['lignes'] = 'Ajoutez au moins une ligne à la commande.';
-    }
-    foreach (array_keys(is_array($productIds) ? $productIds : []) as $index) {
-        $productId = (int) ($productIds[$index] ?? 0);
-        $quantity = (int) ($quantities[$index] ?? 0);
-        $produit = CommandeModel::produitDisponible($productId);
-        if (!$produit) {
-            $erreurs['lignes'] = 'Une ligne contient un produit invalide.';
-        } elseif ($quantity <= 0) {
-            $erreurs['lignes'] = 'Chaque quantité doit être supérieure à zéro.';
-        } elseif ($quantity > (int) $produit['stock']) {
-            $erreurs['lignes'] = 'La quantité demandée dépasse le stock disponible pour ' . $produit['name'] . '.';
-        } else {
-            $lignesValides[] = [$productId, $quantity, (int) $produit['price']];
-        }
+    if (isset($erreurs['lines'])) {
+        $erreurs['lignes'] = $erreurs['lines'];
+        unset($erreurs['lines']);
     }
 
     if ($erreurs) {
@@ -1121,9 +1104,7 @@ Flight::route('POST /commandes/@id:[0-9]+/modifier', function ($id) {
     }
 
     try {
-        $lines = array_map(function (array $line): array {
-            return ['product_id' => $line[0], 'quantity' => $line[1], 'unit_price' => $line[2]];
-        }, $lignesValides);
+        $lines = CommandeModel::lignesAvecPrixCatalogue($formLines);
         CommandeModel::modifier((int) $id, $lines);
     } catch (Throwable $exception) {
         if ($db->inTransaction()) $db->rollBack();
