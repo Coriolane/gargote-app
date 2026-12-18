@@ -16,7 +16,7 @@
 | 0 | Préparation | À faire | | |
 | 1 | Isoler le modèle | Fait | | 4d38aec |
 | 2 | Première route API v1 | Fait | | |
-| 3 | Codes HTTP et erreurs JSON | À faire | | |
+| 3 | Codes HTTP et erreurs JSON | Fait | | |
 | 4 | POST, PUT, DELETE | À faire | | |
 | 5 | Validation et format d'erreur v1 | À faire | | |
 | 6 | Pourquoi versionner (exercice) | À faire | | |
@@ -43,10 +43,15 @@ Corps : tableau JSON de deux commandes (extrait abrégé).
 ### Partie 3 — 404 JSON
 
 ```
-curl.exe -i http://127.0.0.1:8099/api/v1/commandes/999999999
+curl.exe -i http://127.0.0.1:8100/api/v1/commandes/99999
 HTTP/1.1 404 Not Found
 Content-Type: application/json
 {"erreur":"Commande introuvable."}
+
+curl.exe -i http://127.0.0.1:8100/api/v1/inconnu
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+{"erreur":"Route introuvable"}
 ```
 
 ### Partie 4 — POST / PUT / DELETE
@@ -143,7 +148,8 @@ L'IA est autorisée. Notez chaque usage significatif.
 | Partie | Outil utilisé | Demande formulée (résumé) | Réponse utilisée telle quelle, adaptée ou rejetée ? | Vérification faite (test, lecture, curl) |
 |--------|---------------|---------------------------|------------------------------------------------------|-------------------------------------------|
 | 1 | Copilot | Extraire les accès aux commandes dans un modèle partagé sans modifier le comportement web. | Adaptée au schéma SQLite et aux règles existantes du projet. | `php -l` sur le modèle et les routes; test SQLite isolé en mémoire couvrant lecture, création, modification, prix historique, statut, corbeille et suppression définitive. |
-| 2 | Copilot | Ajouter les routes de lecture v1 et réutiliser le modèle. | Adaptée; le paramètre de route est traité comme une chaîne, comme Flight le transmet. | `php -l`; `curl.exe` confirme 200 + `application/json` sur la liste et le détail, ainsi qu'un 404 JSON pour une commande absente. |
+| 2 | Copilot | aide avec les routes de lecture v1 | Adaptée; le paramètre de route est traité comme une chaîne, comme Flight le transmet. | `php -l`; `curl.exe` confirme 200 + `application/json` sur la liste et le détail, ainsi qu'un 404 JSON pour une commande absente. |
+| 3 | Copilot | aide à centraliser les réponses JSON et renvoyer du JSON pour les routes API inexistantes. | Adaptée à FlightPHP et au gestionnaire 404 HTML existant. | `php -l`; `curl.exe` confirme 404 JSON pour commande absente et route API inconnue; une route inconnue hors API conserve la page HTML 404. |
 | | | | | |
 | | | | | |
 | | | | | |

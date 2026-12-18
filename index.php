@@ -403,6 +403,11 @@ function clientsChoisissables(?int $inclureId = null): array
 
 // Page 404 personnalisée
 Flight::map('notFound', function () {
+    if (str_starts_with(Flight::request()->url, '/api')) {
+        Reponse::erreur('Route introuvable', 404);
+        return;
+    }
+
     Flight::response()->status(404);
     afficher('erreurs/404', [], 'Page introuvable');
 });
