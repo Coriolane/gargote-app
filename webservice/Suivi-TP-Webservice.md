@@ -17,7 +17,7 @@
 | 1 | Isoler le modèle | Fait | | 4d38aec |
 | 2 | Première route API v1 | Fait | | |
 | 3 | Codes HTTP et erreurs JSON | Fait | | |
-| 4 | POST, PUT, DELETE | À faire | | |
+| 4 | POST, PUT, DELETE | Fait | | |
 | 5 | Validation et format d'erreur v1 | À faire | | |
 | 6 | Pourquoi versionner (exercice) | À faire | | |
 | 7 | Version 2 | À faire | | |
@@ -57,7 +57,14 @@ Content-Type: application/json
 ### Partie 4 — POST / PUT / DELETE
 
 ```
-(commandes + codes de statut obtenus)
+Test exécuté sur une copie isolée de la base, avec un compte gestionnaire et un jeton CSRF.
+Les écritures exigent une session connectée et l'en-tete `X-CSRF-Token`.
+POST JSON : `{"customer_id":1,"lines":[{"product_id":1,"quantity":1}]}`
+PUT JSON : `{"lines":[{"product_id":1,"quantity":3}]}`
+POST /api/v1/commandes -> 201 Created
+Location: /api/v1/commandes/3
+PUT /api/v1/commandes/3 -> 200 OK
+DELETE /api/v1/commandes/3 -> 204 No Content (sans corps)
 ```
 
 ### Partie 5 — Validation (400)
@@ -135,6 +142,7 @@ Les éléments de résumé viennent du même modèle; la page affiche le HTML et
 | Partie | Difficulté | Solution trouvée (ou question restée ouverte) |
 |--------|------------|-----------------------------------------------|
 | 1 | Les routes sont regroupées dans `index.php`, qui contient aussi du SQL pour d'autres entités. | Les requêtes propres aux commandes (y compris historique, tableau de bord, corbeille et détails client) sont dans `CommandeModel`; le SQL des autres entités reste hors de cette partie. |
+| 4 | L'exemple du sujet (`client`, `montant`, `statut`, `date_cmd`) ne correspond pas au schéma réel. | L'API prend `customer_id` et `lines`; elle suit les rôles, le prix catalogue, l'utilisateur connecté, le jeton CSRF et la suppression logique de l'application. |
 | | | |
 | | | |
 | | | |
@@ -150,6 +158,7 @@ L'IA est autorisée. Notez chaque usage significatif.
 | 1 | Copilot | Extraire les accès aux commandes dans un modèle partagé sans modifier le comportement web. | Adaptée au schéma SQLite et aux règles existantes du projet. | `php -l` sur le modèle et les routes; test SQLite isolé en mémoire couvrant lecture, création, modification, prix historique, statut, corbeille et suppression définitive. |
 | 2 | Copilot | aide avec les routes de lecture v1 | Adaptée; le paramètre de route est traité comme une chaîne, comme Flight le transmet. | `php -l`; `curl.exe` confirme 200 + `application/json` sur la liste et le détail, ainsi qu'un 404 JSON pour une commande absente. |
 | 3 | Copilot | aide à centraliser les réponses JSON et renvoyer du JSON pour les routes API inexistantes. | Adaptée à FlightPHP et au gestionnaire 404 HTML existant. | `php -l`; `curl.exe` confirme 404 JSON pour commande absente et route API inconnue; une route inconnue hors API conserve la page HTML 404. |
+| 4 | Copilot | aide avec l'ajout  POST, PUT et DELETE | Adaptée au schéma réel et aux règles de rôle/CSRF du projet. | `php -l`; tests sur copie isolée par HTTP vérifient 201 + `Location`, PUT 200, DELETE 204 sans corps, ainsi que l'authentification et le CSRF. |
 | | | | | |
 | | | | | |
 | | | | | |
